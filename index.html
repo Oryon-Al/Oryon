@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oryon – Study Helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:rgba(7,13,30,.55); --surface:rgba(16,26,50,.58); --ink:#e9eefb; --muted:#a3b2cf;
+  --line:rgba(160,185,255,.2); --accent:#8fa2ff; --accent-ink:#0a1228; --soft:rgba(143,162,255,.16); --ok:#6fe0b8;
+  color-scheme:dark;
+}
+html{background:#0a1430}
+*{box-sizing:border-box}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+main{position:relative;z-index:1}
+.panel{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+select option{background:#14203d;color:#e9eefb}
+html{font-size:17px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header svg{flex:none}
+h1{font-size:1.6rem;margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+select,textarea,button{font:inherit;color:inherit}
+select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:130px;resize:vertical}
+select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;flex:1 1 150px}
+button:active{transform:translateY(1px)}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.examples button{font-size:.82rem;padding:6px 10px;min-height:34px;background:var(--soft);border-color:transparent}
+#result{margin-top:16px;display:none}
+#result .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+#result .tag{font-size:.82rem;background:var(--soft);padding:3px 10px;border-radius:999px;color:var(--muted)}
+#output{white-space:pre-wrap;word-wrap:break-word;font-size:1rem;margin:0}
+.answer{border-left:4px solid var(--ok);padding-left:10px;font-weight:700}
+footer{margin-top:22px;color:var(--muted);font-size:.8rem;text-align:center}
+@media (max-width:480px){.row{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){#result.show{animation:rise .25s ease-out}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+      <rect width="44" height="44" rx="12" fill="var(--accent)"/>
+      <g fill="var(--accent-ink)"><circle cx="13" cy="12" r="2.6"/><circle cx="31" cy="12" r="2.6"/>
+      <circle cx="17" cy="22" r="2"/><circle cx="22" cy="22" r="2"/><circle cx="27" cy="22" r="2"/>
+      <circle cx="12" cy="34" r="2.6"/><circle cx="32" cy="34" r="2.6"/></g>
+    </svg>
+    <div><h1>Oryon</h1><p>Your study helper: solve, plan, practice.</p></div>
+  </header>
+
+  <section class="panel" aria-label="Question form">
+    <div class="row">
+      <div>
+        <label for="subject">Subject</label>
+        <select id="subject">
+          <option value="auto">Auto-detect</option>
+          <option value="math">Mathematics</option>
+          <option value="physics">Physics</option>
+          <option value="chemistry">Chemistry</option>
+          <option value="writing">Essay / Article</option>
+          <option value="general">Other subject</option>
+        </select>
+      </div>
+      <div>
+        <label for="mode">What do you need?</label>
+        <select id="mode">
+          <option value="solve">Solve step by step</option>
+          <option value="plan">Plan an essay / article</option>
+          <option value="quiz">Self-check questions</option>
+          <option value="explain">Study guide for a topic</option>
+        </select>
+      </div>
+    </div>
+    <label for="input">Your problem or topic</label>
+    <textarea id="input" placeholder="Example: x^2 - 5x + 6 = 0"></textarea>
+    <div class="examples" id="examples"></div>
+    <div class="actions">
+      <button class="primary" id="go">Generate</button>
+      <button id="clear">Clear</button>
+    </div>
+  </section>
+
+  <section class="panel" id="result" aria-live="polite">
+    <div class="bar"><span class="tag" id="tag"></span><button id="copy">Copy</button></div>
+    <pre id="output"></pre>
+  </section>
+
+  <footer>Oryon v0.2 · runs fully in your browser · no data is sent anywhere</footer>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- Helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => {
+  if (!isFinite(n)) return String(n);
+  const r = Math.round(n * 1e6) / 1e6;
+  return String(r);
+};
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- Math engine ---------- */
+function parsePoly(side) {
+  // Parses a polynomial in x (degree <= 2). Returns [c0, c1, c2] or null.
+  const s = side.replace(/\s+/g, "").replace(/²/g, "^2").replace(/−/g, "-").replace(/,/g, ".");
+  if (!s) return null;
+  const terms = s.match(/[+-]?[^+-]+/g);
+  if (!terms) return null;
+  const c = [0, 0, 0];
+  for (const t of terms) {
+    const m = t.match(/^([+-]?)(\d*\.?\d*)\*?(x(?:\^([12]))?)?$/i);
+    if (!m || (m[2] === "" && !m[3])) return null;
+    const sign = m[1] === "-" ? -1 : 1;
+    const val = m[2] === "" ? 1 : parseFloat(m[2]);
+    const deg = m[3] ? (m[4] ? parseInt(m[4], 10) : 1) : 0;
+    c[deg] += sign * val;
+  }
+  return c;
+}
+
+function solveEquation(text) {
+  const parts = text.split("=");
+  if (parts.length !== 2) return null;
+  const L = parsePoly(parts[0]), R = parsePoly(parts[1]);
+  if (!L || !R) return null;
+  const a = L[2] - R[2], b = L[1] - R[1], c = L[0] - R[0];
+  const out = [];
+  out.push("Given: " + text.trim());
+  out.push("Step 1. Move everything to one side:");
+  if (a !== 0) {
+    out.push("   " + fmt(a) + "x² + " + fmt(b) + "x + " + fmt(c) + " = 0   (a = " + fmt(a) + ", b = " + fmt(b) + ", c = " + fmt(c) + ")");
+    const D = b * b - 4 * a * c;
+    out.push("Step 2. Discriminant: D = b² − 4ac = " + fmt(b) + "² − 4·" + fmt(a) + "·" + fmt(c) + " = " + fmt(D));
+    if (D > 0) {
+      const x1 = (-b + Math.sqrt(D)) / (2 * a), x2 = (-b - Math.sqrt(D)) / (2 * a);
+      out.push("Step 3. D > 0, so there are two real roots: x = (−b ± √D) / 2a");
+      out.push("   x₁ = " + fmt(x1) + ",  x₂ = " + fmt(x2));
+      out.push("Step 4. Check with Vieta: x₁ + x₂ = " + fmt(x1 + x2) + " (should be " + fmt(-b / a) + "), x₁·x₂ = " + fmt(x1 * x2) + " (should be " + fmt(c / a) + ")");
+      out.push("@@ANSWER x = " + fmt(x1) + " or x = " + fmt(x2));
+    } else if (D === 0) {
+      const x = -b / (2 * a);
+      out.push("Step 3. D = 0, so there is one double root: x = −b / 2a");
+      out.push("@@ANSWER x = " + fmt(x));
+    } else {
+      const re = -b / (2 * a), im = Math.sqrt(-D) / (2 * Math.abs(a));
+      out.push("Step 3. D < 0, so there are no real roots. Complex roots:");
+      out.push("@@ANSWER x = " + fmt(re) + " ± " + fmt(im) + "i");
+    }
+  } else if (b !== 0) {
+    out.push("   " + fmt(b) + "x + " + fmt(c) + " = 0");
+    out.push("Step 2. Move the constant: " + fmt(b) + "x = " + fmt(-c));
+    out.push("Step 3. Divide by " + fmt(b) + ": x = " + fmt(-c) + " / " + fmt(b));
+    out.push("Step 4. Check: substitute x back into the original equation.");
+    out.push("@@ANSWER x = " + fmt(-c / b));
+  } else {
+    out.push(c === 0 ? "Both sides are identical: infinitely many solutions." : "The equation reduces to a false statement: no solution.");
+  }
+  return out.join("\n");
+}
+
+function solveArithmetic(text) {
+  const clean = text.replace(/×/g, "*").replace(/÷/g, "/").replace(/,/g, ".").replace(/\^/g, "**").replace(/=\s*\?*\s*$/, "").trim();
+  if (!/^[\d+\-*/().\s%]+$/.test(clean) || !/[+\-*/%]/.test(clean)) return null;
+  try {
+    const v = Function('"use strict"; return (' + clean + ')')();
+    if (typeof v !== "number" || !isFinite(v)) return null;
+    return "Expression: " + text.trim() +
+      "\nStep 1. Brackets first, then powers.\nStep 2. Multiplication and division (left to right).\nStep 3. Addition and subtraction (left to right).\n@@ANSWER " + fmt(v);
+  } catch (e) { return null; }
+}
+
+function percentProblem(text) {
+  const t = text.toLowerCase();
+  let m = t.match(/(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)/);
+  if (m) {
+    const p = parseFloat(m[1]), n = parseFloat(m[2]);
+    return "Percent of a number\nStep 1. Convert the percent: " + p + "% = " + p + "/100 = " + fmt(p / 100) +
+      "\nStep 2. Multiply: " + fmt(p / 100) + " × " + n + "\n@@ANSWER " + fmt(p / 100 * n);
+  }
+  m = t.match(/what percent.*?(\d+(?:\.\d+)?).*?of\s*(\d+(?:\.\d+)?)/);
+  if (m) {
+    const a = parseFloat(m[1]), b = parseFloat(m[2]);
+    return "Finding a percent\nStep 1. Part ÷ whole = " + a + " / " + b + " = " + fmt(a / b) +
+      "\nStep 2. Multiply by 100\n@@ANSWER " + fmt(a / b * 100) + "%";
+  }
+  return null;
+}
+
+/* ---------- Knowledge base (physics, chemistry, math topics) ---------- */
+const KB = {
+  physics: [
+    { k: ["speed", "velocity", "distance", "km/h", "m/s"], name: "Uniform motion", f: ["v = s / t", "s = v·t", "t = s / v"], tip: "Convert km/h to m/s by dividing by 3.6." },
+    { k: ["acceleration", "accelerat"], name: "Acceleration", f: ["a = (v − v₀) / t", "v = v₀ + a·t", "s = v₀·t + a·t²/2"], tip: "Check the sign: slowing down means negative acceleration." },
+    { k: ["force", "newton", "mass"], name: "Newton's second law", f: ["F = m·a", "Weight: W = m·g (g ≈ 9.8 m/s²)"], tip: "Draw all forces on the body before writing F = ma." },
+    { k: ["energy", "work", "joule", "kinetic", "potential"], name: "Work and energy", f: ["Ek = m·v² / 2", "Ep = m·g·h", "A = F·s·cos α"], tip: "Energy is conserved if there is no friction." },
+    { k: ["power", "watt"], name: "Power", f: ["P = A / t", "P = F·v"], tip: "1 kW = 1000 W." },
+    { k: ["voltage", "current", "resistance", "ohm", "circuit"], name: "Electric circuits (Ohm's law)", f: ["I = U / R", "Series: R = R₁ + R₂", "Parallel: 1/R = 1/R₁ + 1/R₂", "P = U·I"], tip: "In series the current is the same; in parallel the voltage is the same." },
+    { k: ["pressure", "pascal"], name: "Pressure", f: ["p = F / S", "Liquid: p = ρ·g·h"], tip: "Area must be in m²." },
+    { k: ["density"], name: "Density", f: ["ρ = m / V", "m = ρ·V"], tip: "Water: 1000 kg/m³ = 1 g/cm³." }
+  ],
+  chemistry: [
+    { k: ["mol", "molar mass"], name: "Amount of substance", f: ["n = m / M", "N = n·Nₐ  (Nₐ = 6.02·10²³)", "V = n·22.4 L (gas, STP)"], tip: "Find M by adding atomic masses from the periodic table." },
+    { k: ["concentration", "molarity", "solution"], name: "Solutions", f: ["C = n / V (mol/L)", "ω = m(solute) / m(solution) · 100%"], tip: "Volume must be in litres." },
+    { k: ["ph", "acid", "base"], name: "Acids and pH", f: ["pH = −log[H⁺]", "pH + pOH = 14"], tip: "pH < 7 acidic, 7 neutral, > 7 basic." },
+    { k: ["balance", "equation", "reaction"], name: "Reaction equations", f: ["Count atoms of each element on both sides", "Add coefficients, never change subscripts"], tip: "Balance metals first, then non-metals, then H and O." },
+    { k: ["oxidation", "redox", "electron"], name: "Redox", f: ["Oxidation = loss of electrons", "Reduction = gain of electrons"], tip: "Write oxidation states above every element." }
+  ],
+  math: [
+    { k: ["derivative", "differentiate"], name: "Derivatives", f: ["(xⁿ)' = n·xⁿ⁻¹", "(f·g)' = f'g + fg'", "(f/g)' = (f'g − fg') / g²"], tip: "Simplify the function before differentiating." },
+    { k: ["integral", "integrate"], name: "Integrals", f: ["∫xⁿ dx = xⁿ⁺¹/(n+1) + C", "∫eˣ dx = eˣ + C"], tip: "Always add + C for indefinite integrals." },
+    { k: ["triangle", "pythag", "hypotenuse"], name: "Right triangle", f: ["a² + b² = c²", "sin α = opposite / hypotenuse", "Area = a·b / 2"], tip: "Identify the hypotenuse first: it is opposite the right angle." },
+    { k: ["circle", "radius", "area"], name: "Circle", f: ["C = 2πr", "S = πr²"], tip: "Diameter = 2 × radius." },
+    { k: ["logarithm", "log"], name: "Logarithms", f: ["log(ab) = log a + log b", "log(a/b) = log a − log b", "log(aⁿ) = n·log a"], tip: "The argument of a logarithm must be positive." }
+  ]
+};
+
+function findTopic(subject, text) {
+  const t = norm(text);
+  const pool = subject in KB ? KB[subject] : [].concat(KB.physics, KB.chemistry, KB.math);
+  let best = null, score = 0;
+  for (const item of pool) {
+    const s = item.k.filter((w) => t.includes(w)).length;
+    if (s > score) { score = s; best = item; }
+  }
+  return best;
+}
+
+function extractGivens(text) {
+  const re = /(-?\d+(?:[.,]\d+)?)\s*(km\/h|m\/s²|m\/s|kg|g|N|J|kJ|W|kW|V|A|Ω|ohm|s|min|h|m|cm|km|mol|L|ml|°C|K|Pa|kPa|%)(?![A-Za-z])/g;
+  const list = [];
+  let m;
+  while ((m = re.exec(text)) !== null) list.push(m[1] + " " + m[2]);
+  return list;
+}
+
+/* ---------- Subject detection ---------- */
+function detectSubject(text) {
+  const t = norm(text);
+  if (/=|x\^|\d\s*[+\-*/]\s*\d|derivative|integral|triangle|percent|%/.test(t)) return "math";
+  if (/essay|article|argue|thesis|write about|paragraph/.test(t)) return "writing";
+  const scores = { physics: 0, chemistry: 0 };
+  for (const s of ["physics", "chemistry"]) {
+    for (const item of KB[s]) for (const w of item.k) if (t.includes(w)) scores[s]++;
+  }
+  if (scores.physics || scores.chemistry) return scores.physics >= scores.chemistry ? "physics" : "chemistry";
+  return "general";
+}
+
+/* ---------- Mode: solve ---------- */
+function modeSolve(subject, text) {
+  let body = null, label = "Solution";
+
+  const smart = smartSolve(subject, text);
+  if (smart) return smart;
+
+  const topic = findTopic(subject, text);
+  const givens = extractGivens(text);
+  const out = [];
+  out.push("Problem: " + text.trim().slice(0, 200));
+  out.push("");
+  out.push("Step 1. Read carefully and list what is GIVEN and what is ASKED.");
+  out.push(givens.length ? "   Given values found: " + givens.join(", ") : "   Write each known value with its unit.");
+  out.push("Step 2. Convert all units to SI (m, kg, s) before calculating.");
+  if (topic) {
+    out.push("Step 3. Topic detected: " + topic.name + ". Useful formulas:");
+    topic.f.forEach((x) => out.push("   • " + x));
+    out.push("Step 4. Pick the formula that contains your unknown and only known quantities.");
+    out.push("Step 5. Rearrange for the unknown, then substitute the numbers.");
+    out.push("Step 6. Check units and whether the answer is realistic.");
+    out.push("");
+    out.push("Tip: " + topic.tip);
+  } else {
+    out.push("Step 3. Name the topic and write down the rule or formula that links the values.");
+    out.push("Step 4. Solve symbolically first, then substitute the numbers.");
+    out.push("Step 5. Check units and whether the answer is realistic.");
+    out.push("");
+    out.push("Tip: Oryon solves equations, systems, unit conversions, polynomial derivatives and integrals, circles, right triangles, physics formulas and molar masses. Add numbers with units (for example '150 km', '2 h') and a question word like 'speed'. Azerbaijani keywords work too.");
+  }
+  return { label: (topic ? topic.name : "General method") + " · method", text: out.join("\n") };
+}
+
+/* ---------- Mode: plan ---------- */
+function topicOf(text) {
+  return text.replace(/^(write|essay|article|about|on|an?|the)\s+/gi, "").replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "") || "your topic";
+}
+function modePlan(text) {
+  const t = topicOf(text);
+  return {
+    label: "Essay / article plan",
+    text: [
+      "Topic: " + cap(t),
+      "",
+      "1. Title idea",
+      "   A short, specific title that names the topic and hints at your position.",
+      "",
+      "2. Introduction (3–4 sentences)",
+      "   • Hook: a surprising fact, question or short example about " + t + ".",
+      "   • Background: why " + t + " matters today.",
+      "   • Thesis: one sentence with your main claim.",
+      "     Template: \"" + cap(t) + " is important because ___, ___ and ___.\"",
+      "",
+      "3. Body paragraph 1: first argument",
+      "   Claim → evidence (fact, number or quote) → explanation → link to thesis.",
+      "",
+      "4. Body paragraph 2: second argument",
+      "   Same structure. Use a different type of evidence.",
+      "",
+      "5. Body paragraph 3: counter-argument",
+      "   State the opposite view fairly, then explain why your position is stronger.",
+      "",
+      "6. Conclusion (3 sentences)",
+      "   • Restate the thesis in new words.",
+      "   • Summarize the 2–3 main points.",
+      "   • Finish with a future-looking thought or a call to action.",
+      "",
+      "Checklist: one idea per paragraph · linking words (however, therefore, for example) · read it aloud once."
+    ].join("\n")
+  };
+}
+
+/* ---------- Mode: quiz ---------- */
+function modeQuiz(subject, text) {
+  const topic = findTopic(subject, text);
+  const t = topicOf(text);
+  const q = [];
+  q.push("Self-check on: " + cap(topic ? topic.name : t));
+  q.push("");
+  q.push("1. Define the key idea of \"" + (topic ? topic.name : t) + "\" in your own words.");
+  q.push("2. Give one real-life example where it applies.");
+  if (topic) {
+    q.push("3. Write the main formula(s) from memory, then name every symbol and its unit:");
+    topic.f.forEach((x) => q.push("      " + x.split(/[=:]/)[0].trim() + " …"));
+    q.push("4. What happens to the result if you double one of the inputs?");
+  } else {
+    q.push("3. What are the 3 most important terms? Explain each in one sentence.");
+    q.push("4. What is the most common mistake students make here, and how do you avoid it?");
+  }
+  q.push("5. Invent a new question on this topic and solve it.");
+  q.push("6. Explain this topic to a younger student in 3 sentences.");
+  q.push("");
+  q.push("How to use: answer on paper first, then check your notes. Redo the ones you missed tomorrow.");
+  return { label: "Self-check questions", text: q.join("\n") };
+}
+
+/* ---------- Mode: explain ---------- */
+function modeExplain(subject, text) {
+  const topic = findTopic(subject, text);
+  const t = topicOf(text);
+  const out = ["Study guide: " + cap(topic ? topic.name : t), ""];
+  out.push("1. Big picture: write one sentence that says what this topic is about.");
+  if (topic) {
+    out.push("2. Core formulas / rules:");
+    topic.f.forEach((x) => out.push("   • " + x));
+    out.push("3. Watch out: " + topic.tip);
+  } else {
+    out.push("2. Key terms: list 5 words you must know and define each.");
+    out.push("3. Rules or laws: write the 2–3 most important statements.");
+  }
+  out.push("4. Worked example: solve one simple problem with every step written out.");
+  out.push("5. Practice: do 3 problems, one easy, one medium, one hard.");
+  out.push("6. Review: summarize the topic in 5 lines without looking.");
+  return { label: "Study guide", text: out.join("\n") };
+}
+
+/* ---------- Oryon brain v2 ---------- */
+const AZ = {"sürət":"speed","məsafə":"distance","yol":"distance","vaxt":"time","kütlə":"mass","qüvvə":"force","enerji":"energy","güc":"power","təzyiq":"pressure","sıxlıq":"density","gərginlik":"voltage","cərəyan":"current","müqavimət":"resistance","törəmə":"derivative","türev":"derivative","inteqral":"integral","üçbucaq":"triangle","dairə":"circle","faiz":"percent","inşa":"essay","turşu":"acid","həcm":"volume","sahə":"area","tapın":"find","tap":"find","təcil":"acceleration","iş":"work"};
+const AZU = [["saniyə|san","s"],["dəqiqə|dəq","min"],["saat","h"],["kilometr","km"],["metr","m"],["kq","kg"],["qram","g"]];
+function norm(s) { let t = s.toLowerCase(); for (const k in AZ) t = t.split(k).join(AZ[k]); return t; }
+function azu(s) {
+  for (const [w, u] of AZU) s = s.replace(new RegExp("(\\d)\\s*(?:" + w + ")(?!\\p{L})", "giu"), "$1 " + u);
+  return s;
+}
+
+const U = {"mm":["len",.001],"cm":["len",.01],"m":["len",1],"km":["len",1000],"s":["time",1],"min":["time",60],"h":["time",3600],"mg":["mass",1e-6],"g":["mass",.001],"kg":["mass",1],"m/s":["spd",1],"km/h":["spd",1/3.6],"m/s²":["acc",1],"N":["frc",1],"J":["en",1],"kJ":["en",1000],"W":["pow",1],"kW":["pow",1000],"V":["volt",1],"A":["cur",1],"Ω":["res",1],"ohm":["res",1],"ml":["vl",1e-6],"L":["vl",.001],"Pa":["prs",1],"kPa":["prs",1000]};
+
+function quantities(text) {
+  const re = /(-?\d+(?:[.,]\d+)?)\s*(km\/h|m\/s²|m\/s|kg|kJ|kW|kPa|ohm|min|ml|mm|mg|cm|km|Pa|Ω|g|N|J|W|V|A|s|h|m|L)(?![A-Za-z])/g;
+  const q = {}; let m;
+  while ((m = re.exec(text)) !== null) {
+    const u = U[m[2]];
+    if (!(u[0] in q)) q[u[0]] = { v: parseFloat(m[1].replace(",", ".")) * u[1], raw: m[1] + " " + m[2] };
+  }
+  return q;
+}
+
+function convertUnits(raw) {
+  const m = raw.match(/(-?\d+(?:[.,]\d+)?)\s*([A-Za-z\/²]+)\s*(?:to|in|into|->|=\s*\??)\s*\??\s*([A-Za-z\/²]+)\s*\??\s*$/i);
+  if (!m) return null;
+  const a = U[m[2]], b = U[m[3]];
+  if (!a || !b || a[0] !== b[0]) return null;
+  const v = parseFloat(m[1].replace(",", "."));
+  return "Convert " + v + " " + m[2] + " to " + m[3] +
+    "\nStep 1. Express in the base unit: " + v + " " + m[2] + " = " + fmt(v * a[1]) + " (base unit)" +
+    "\nStep 2. Divide by the size of 1 " + m[3] + " (" + fmt(b[1]) + " base units)" +
+    "\n@@ANSWER " + fmt(v * a[1] / b[1]) + " " + m[3];
+}
+
+function parseXY(side) {
+  const s = side.replace(/\s+/g, "").replace(/−/g, "-");
+  const terms = s.match(/[+-]?[^+-]+/g);
+  if (!terms) return null;
+  const c = { x: 0, y: 0, k: 0 };
+  for (const t of terms) {
+    const m = t.match(/^([+-]?)(\d*\.?\d*)\*?([xy])?$/i);
+    if (!m || (m[2] === "" && !m[3])) return null;
+    const v = (m[1] === "-" ? -1 : 1) * (m[2] === "" ? 1 : parseFloat(m[2]));
+    if (m[3]) c[m[3].toLowerCase()] += v; else c.k += v;
+  }
+  return c;
+}
+
+function solveSystem(raw) {
+  const eqs = raw.split(/[;,\n]|\band\b/i).map((s) => s.trim()).filter((s) => s.includes("="));
+  if (eqs.length !== 2) return null;
+  const rows = [];
+  for (const e of eqs) {
+    const p = e.split("=");
+    if (p.length !== 2) return null;
+    const L = parseXY(p[0]), R = parseXY(p[1]);
+    if (!L || !R) return null;
+    rows.push([L.x - R.x, L.y - R.y, R.k - L.k]);
+  }
+  const [a1, b1, c1] = rows[0], [a2, b2, c2] = rows[1];
+  const D = a1 * b2 - a2 * b1;
+  const out = ["System: " + eqs.join("  and  "),
+    "Step 1. Standard form:  " + fmt(a1) + "x + " + fmt(b1) + "y = " + fmt(c1) + "   |   " + fmt(a2) + "x + " + fmt(b2) + "y = " + fmt(c2),
+    "Step 2. Determinant: D = a₁b₂ − a₂b₁ = " + fmt(D)];
+  if (D === 0) { out.push("D = 0: the lines are parallel (no solution) or identical (infinitely many)."); return out.join("\n"); }
+  const Dx = c1 * b2 - c2 * b1, Dy = a1 * c2 - a2 * c1, x = Dx / D, y = Dy / D;
+  out.push("Step 3. Dx = c₁b₂ − c₂b₁ = " + fmt(Dx) + ",  Dy = a₁c₂ − a₂c₁ = " + fmt(Dy));
+  out.push("Step 4. x = Dx / D = " + fmt(x) + ",  y = Dy / D = " + fmt(y));
+  out.push("Step 5. Check: " + fmt(a1 * x + b1 * y) + " = " + fmt(c1) + " and " + fmt(a2 * x + b2 * y) + " = " + fmt(c2));
+  out.push("@@ANSWER x = " + fmt(x) + ", y = " + fmt(y));
+  return out.join("\n");
+}
+
+function polyParse(s) {
+  s = s.replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3");
+  const ts = s.match(/[+-]?[^+-]+/g);
+  if (!ts) return null;
+  const c = {};
+  for (const x of ts) {
+    const m = x.match(/^([+-]?)(\d*\.?\d*)\*?(x(?:\^(\d+))?)?$/);
+    if (!m || (m[2] === "" && !m[3])) return null;
+    const d = m[3] ? (m[4] ? +m[4] : 1) : 0;
+    c[d] = (c[d] || 0) + (m[1] === "-" ? -1 : 1) * (m[2] === "" ? 1 : parseFloat(m[2]));
+  }
+  return c;
+}
+function polyStr(c) {
+  const ds = Object.keys(c).map(Number).sort((a, b) => b - a).filter((d) => c[d] !== 0);
+  if (!ds.length) return "0";
+  return ds.map((d, i) => {
+    const v = c[d], a = Math.abs(v);
+    const co = a === 1 && d !== 0 ? "" : fmt(a);
+    const xs = d === 0 ? "" : d === 1 ? "x" : "x^" + d;
+    return (v < 0 ? (i ? "- " : "-") : (i ? "+ " : "")) + co + xs;
+  }).join(" ");
+}
+function calculus(t, raw) {
+  const dv = /derivative/.test(t), ig = /integral/.test(t);
+  if (!dv && !ig) return null;
+  const e = raw.replace(/^.*?(?:\bof\b|:)\s*/i, "").replace(/(?:f\(x\)|y)\s*=/g, "").replace(/\s*dx\s*$/, "").replace(/[?.]+$/, "");
+  const c = polyParse(e);
+  if (!c) return null;
+  const r = {};
+  for (const k in c) {
+    const d = +k;
+    if (dv) { if (d > 0) r[d - 1] = (r[d - 1] || 0) + c[d] * d; }
+    else r[d + 1] = (r[d + 1] || 0) + c[d] / (d + 1);
+  }
+  return (dv ? "Derivative of f(x) = " : "Integral of f(x) = ") + polyStr(c) +
+    (dv ? "\nStep 1. Power rule, term by term: (xⁿ)' = n·xⁿ⁻¹; the derivative of a constant is 0."
+        : "\nStep 1. Power rule, term by term: ∫xⁿ dx = xⁿ⁺¹ / (n+1).") +
+    "\nStep 2. Combine the terms and simplify." +
+    "\n@@ANSWER " + (dv ? "f'(x) = " + polyStr(r) : "F(x) = " + polyStr(r) + " + C");
+}
+
+function geometry(t) {
+  let m;
+  if (/circle|radius/.test(t) && (m = t.match(/\b(?:radius|r)\b\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)/))) {
+    const r = +m[1];
+    return "Circle with r = " + r + "\nStep 1. Circumference C = 2πr = " + fmt(2 * Math.PI * r) +
+      "\nStep 2. Area S = πr² = " + fmt(Math.PI * r * r) + "\n@@ANSWER C = " + fmt(2 * Math.PI * r) + ", S = " + fmt(Math.PI * r * r);
+  }
+  if (/triangle|hypotenuse/.test(t)) {
+    const n = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    if (n.length < 2) return null;
+    const hy = t.match(/hypotenuse\s*(?:is|=|of)?\s*(\d+(?:\.\d+)?)/);
+    if (hy) {
+      const c = +hy[1], a = n.find((v) => v !== c);
+      if (a === undefined || a >= c) return null;
+      const b = Math.sqrt(c * c - a * a);
+      return "Right triangle: hypotenuse c = " + c + ", leg a = " + a + "\nStep 1. b² = c² − a² = " + fmt(c * c) + " − " + fmt(a * a) + " = " + fmt(c * c - a * a) +
+        "\nStep 2. b = √" + fmt(c * c - a * a) + "\n@@ANSWER b = " + fmt(b);
+    }
+    const c = Math.sqrt(n[0] * n[0] + n[1] * n[1]);
+    return "Right triangle: legs a = " + n[0] + ", b = " + n[1] + "\nStep 1. c² = a² + b² = " + fmt(n[0] * n[0]) + " + " + fmt(n[1] * n[1]) +
+      " = " + fmt(c * c) + "\nStep 2. c = √" + fmt(c * c) + "\n@@ANSWER c = " + fmt(c);
+  }
+  return null;
+}
+
+const RULES = [
+  { ask: ["speed", "velocity"], need: ["len", "time"], f: "v = s / t", c: (q) => q.len.v / q.time.v, o: (v) => fmt(v) + " m/s (" + fmt(v * 3.6) + " km/h)" },
+  { ask: ["distance", "how far"], need: ["spd", "time"], f: "s = v·t", c: (q) => q.spd.v * q.time.v, o: (v) => fmt(v) + " m (" + fmt(v / 1000) + " km)" },
+  { ask: ["time", "how long"], need: ["len", "spd"], f: "t = s / v", c: (q) => q.len.v / q.spd.v, o: (v) => fmt(v) + " s (" + fmt(v / 60) + " min)" },
+  { ask: ["acceleration"], need: ["spd", "time"], f: "a = v / t (starting from rest)", c: (q) => q.spd.v / q.time.v, o: (v) => fmt(v) + " m/s²" },
+  { ask: ["force"], need: ["mass", "acc"], f: "F = m·a", c: (q) => q.mass.v * q.acc.v, o: (v) => fmt(v) + " N" },
+  { ask: ["weight"], need: ["mass"], f: "W = m·g, g = 9.8 m/s²", c: (q) => q.mass.v * 9.8, o: (v) => fmt(v) + " N" },
+  { ask: ["kinetic"], need: ["mass", "spd"], f: "Ek = m·v² / 2", c: (q) => q.mass.v * q.spd.v ** 2 / 2, o: (v) => fmt(v) + " J" },
+  { ask: ["potential"], need: ["mass", "len"], f: "Ep = m·g·h, g = 9.8 m/s²", c: (q) => q.mass.v * 9.8 * q.len.v, o: (v) => fmt(v) + " J" },
+  { ask: ["work"], need: ["frc", "len"], f: "A = F·s", c: (q) => q.frc.v * q.len.v, o: (v) => fmt(v) + " J" },
+  { ask: ["power"], need: ["en", "time"], f: "P = A / t", c: (q) => q.en.v / q.time.v, o: (v) => fmt(v) + " W" },
+  { ask: ["power"], need: ["volt", "cur"], f: "P = U·I", c: (q) => q.volt.v * q.cur.v, o: (v) => fmt(v) + " W" },
+  { ask: ["current"], need: ["volt", "res"], f: "I = U / R", c: (q) => q.volt.v / q.res.v, o: (v) => fmt(v) + " A" },
+  { ask: ["voltage"], need: ["cur", "res"], f: "U = I·R", c: (q) => q.cur.v * q.res.v, o: (v) => fmt(v) + " V" },
+  { ask: ["resistance"], need: ["volt", "cur"], f: "R = U / I", c: (q) => q.volt.v / q.cur.v, o: (v) => fmt(v) + " Ω" },
+  { ask: ["density"], need: ["mass", "vl"], f: "ρ = m / V", c: (q) => q.mass.v / q.vl.v, o: (v) => fmt(v) + " kg/m³" }
+];
+function physics(t, raw) {
+  const q = quantities(raw);
+  let best = null, pos = -1;
+  for (const R of RULES) {
+    if (!R.need.every((k) => k in q)) continue;
+    for (const w of R.ask) { const i = t.lastIndexOf(w); if (i > pos) { pos = i; best = R; } }
+  }
+  if (!best) return null;
+  const v = best.c(q);
+  return "Given: " + Object.values(q).map((o) => o.raw).join(", ") +
+    "\nStep 1. Convert to SI units: " + best.need.map((k) => fmt(q[k].v)).join(", ") + " (base units)" +
+    "\nStep 2. Choose the formula: " + best.f +
+    "\nStep 3. Substitute the SI values and calculate." +
+    "\nStep 4. Check units and whether the size of the answer is realistic." +
+    "\n@@ANSWER " + best.o(v);
+}
+
+const EL = {H:1.008,He:4.003,Li:6.94,Be:9.012,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Ne:20.18,Na:22.99,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,Ar:39.948,K:39.098,Ca:40.078,Ti:47.867,Cr:51.996,Mn:54.938,Fe:55.845,Co:58.933,Ni:58.693,Cu:63.546,Zn:65.38,Br:79.904,Ag:107.87,I:126.904,Ba:137.327,Au:196.967,Hg:200.59,Pb:207.2};
+const NAMES = {"water":"H2O","carbon dioxide":"CO2","table salt":"NaCl","salt":"NaCl","sulfuric acid":"H2SO4","hydrochloric acid":"HCl","ammonia":"NH3","methane":"CH4","glucose":"C6H12O6","sodium hydroxide":"NaOH","oxygen":"O2","hydrogen":"H2"};
+function molarMass(f) {
+  const st = [{}];
+  let i = 0;
+  const num = () => { let n = ""; while (/\d/.test(f[i] || "")) n += f[i++]; return n ? +n : 1; };
+  while (i < f.length) {
+    const ch = f[i], top = st[st.length - 1];
+    if (ch === "(") { st.push({}); i++; }
+    else if (ch === ")") {
+      i++; const k = num(), inner = st.pop();
+      if (!st.length) return null;
+      for (const e in inner) st[st.length - 1][e] = (st[st.length - 1][e] || 0) + inner[e] * k;
+    } else if (/[A-Z]/.test(ch)) {
+      let e = ch; i++;
+      if (/[a-z]/.test(f[i] || "")) e += f[i++];
+      if (!(e in EL)) return null;
+      top[e] = (top[e] || 0) + num();
+    } else return null;
+  }
+  if (st.length !== 1) return null;
+  let M = 0; const parts = [];
+  for (const e in st[0]) { M += EL[e] * st[0][e]; parts.push(st[0][e] + "×" + EL[e] + " (" + e + ")"); }
+  return { M, parts };
+}
+function chemistry(t, raw) {
+  if (!/mol/.test(t)) return null;
+  let f = null;
+  for (const n in NAMES) if (t.includes(n)) { f = NAMES[n]; break; }
+  if (!f) {
+    const m = raw.match(/\b(?:[A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*){2,}\b|\b[A-Z][a-z]?\d+\b/g);
+    if (m) f = m.find((x) => molarMass(x));
+  }
+  const r = f && molarMass(f);
+  if (!r) return null;
+  const gm = raw.match(/(\d+(?:\.\d+)?)\s*g\b/), mm = raw.match(/(\d+(?:\.\d+)?)\s*mol\b/);
+  const out = ["Substance: " + f,
+    "Step 1. Molar mass M = " + r.parts.join(" + ") + " = " + fmt(r.M) + " g/mol"];
+  if (mm) {
+    const n = +mm[1];
+    out.push("Step 2. m = n·M = " + n + " × " + fmt(r.M));
+    out.push("@@ANSWER m = " + fmt(n * r.M) + " g");
+  } else if (gm) {
+    const m = +gm[1], n = m / r.M;
+    out.push("Step 2. n = m / M = " + m + " / " + fmt(r.M) + " = " + fmt(n) + " mol");
+    out.push("Step 3. Particles: N = n·Nₐ = " + fmt(n) + " × 6.022·10²³ = " + (n * 6.022e23).toExponential(3));
+    out.push("@@ANSWER n = " + fmt(n) + " mol");
+  } else {
+    out.push("@@ANSWER M = " + fmt(r.M) + " g/mol");
+  }
+  return out.join("\n");
+}
+
+function smartSolve(subject, text) {
+  const t = norm(text), raw = azu(text);
+  const tries = [
+    ["Unit conversion", () => convertUnits(raw)],
+    ["System of equations", () => solveSystem(raw)],
+    ["Calculus", () => calculus(t, raw)],
+    ["Equation", () => solveEquation(raw)],
+    ["Arithmetic", () => solveArithmetic(raw)],
+    ["Percent", () => percentProblem(raw)],
+    ["Geometry", () => geometry(t)],
+    ["Chemistry", () => chemistry(t, raw)],
+    ["Physics", () => physics(t, raw)]
+  ];
+  for (const [label, fn] of tries) {
+    let r = null;
+    try { r = fn(); } catch (e) { r = null; }
+    if (r) return { label: label + " · solved", text: r };
+  }
+  return null;
+}
+
+/* ---------- Controller ---------- */
+function generate() {
+  const text = $("input").value.trim();
+  if (!text) { show("Please type a problem or a topic first.", "Nothing to do"); return; }
+  const mode = $("mode").value;
+  let subject = $("subject").value;
+  if (subject === "auto") subject = detectSubject(text);
+  if (mode === "plan") subject = "writing";
+  let res;
+  if (mode === "solve") res = modeSolve(subject, text);
+  else if (mode === "plan") res = modePlan(text);
+  else if (mode === "quiz") res = modeQuiz(subject, text);
+  else res = modeExplain(subject, text);
+  show(res.text, res.label);
+}
+
+function show(text, label) {
+  const box = $("output");
+  box.textContent = "";
+  text.split("\n").forEach((line, i, arr) => {
+    if (line.startsWith("@@ANSWER ")) {
+      const d = document.createElement("div");
+      d.className = "answer";
+      d.textContent = "Answer: " + line.slice(9);
+      box.appendChild(d);
+    } else {
+      box.appendChild(document.createTextNode(line + (i < arr.length - 1 ? "\n" : "")));
+    }
+  });
+  $("tag").textContent = label;
+  const r = $("result");
+  r.style.display = "block";
+  r.classList.remove("show"); void r.offsetWidth; r.classList.add("show");
+  r.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function plainOutput() {
+  return $("output").innerText.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+async function copyResult() {
+  const text = plainOutput();
+  const btn = $("copy");
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(ta);
+  }
+  btn.textContent = "Copied";
+  setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+}
+
+function clearAll() {
+  $("input").value = "";
+  $("output").textContent = "";
+  $("result").style.display = "none";
+  $("input").focus();
+}
+
+const EXAMPLES = [
+  { t: "Quadratic", v: "x^2 - 5x + 6 = 0", s: "math", m: "solve" },
+  { t: "Linear", v: "3x + 7 = 22", s: "math", m: "solve" },
+  { t: "Physics", v: "A car travels 150 km in 2 h. Find its speed.", s: "physics", m: "solve" },
+  { t: "Chemistry", v: "How many moles are in 36 g of water?", s: "chemistry", m: "solve" },
+  { t: "Essay", v: "The impact of social media on teenagers", s: "writing", m: "plan" },
+  { t: "System", v: "x + y = 10, x - y = 2", s: "math", m: "solve" },
+  { t: "Derivative", v: "derivative of 3x^2 + 2x - 5", s: "math", m: "solve" },
+  { t: "Molar mass", v: "How many moles are in 49 g of H2SO4?", s: "chemistry", m: "solve" },
+  { t: "Azərbaycanca", v: "Avtomobil 2 saat ərzində 150 km yol gedir. Sürətini tap.", s: "auto", m: "solve" },
+  { t: "Quiz", v: "Newton's second law of force and mass", s: "physics", m: "quiz" }
+];
+EXAMPLES.forEach((e) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = e.t;
+  b.addEventListener("click", () => {
+    $("input").value = e.v; $("subject").value = e.s; $("mode").value = e.m; generate();
+  });
+  $("examples").appendChild(b);
+});
+
+$("go").addEventListener("click", generate);
+$("clear").addEventListener("click", clearAll);
+$("copy").addEventListener("click", copyResult);
+$("input").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") generate();
+});
+
+/* ---------- Calm animated wallpaper ---------- */
+(function () {
+  const c = $("sky"), x = c.getContext("2d");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const orbs = [[.2, .25, .55, "70,110,230", .9, 0], [.8, .35, .5, "40,170,160", .7, 2], [.5, .85, .6, "130,90,220", .6, 4]];
+  let W, H, stars = [], t = 0;
+  function size() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = c.width = Math.round(innerWidth * d); H = c.height = Math.round(innerHeight * d);
+    stars = Array.from({ length: Math.round(innerWidth * innerHeight / 9000) }, () => ({
+      x: Math.random() * W, y: Math.random() * H, r: (Math.random() * 1.2 + .3) * d, p: Math.random() * 6.28, s: Math.random() * .6 + .2 }));
+  }
+  function frame() {
+    t += .0035;
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#0a1430"); g.addColorStop(1, "#0d2a3f");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    orbs.forEach((o) => {
+      const px = (o[0] + Math.sin(t * o[4] + o[5]) * .08) * W, py = (o[1] + Math.cos(t * o[4] * .8 + o[5]) * .07) * H;
+      const r = o[2] * Math.max(W, H) * .6, rg = x.createRadialGradient(px, py, 0, px, py, r);
+      rg.addColorStop(0, "rgba(" + o[3] + ",.28)"); rg.addColorStop(1, "rgba(" + o[3] + ",0)");
+      x.fillStyle = rg; x.fillRect(0, 0, W, H);
+    });
+    stars.forEach((s) => {
+      const a = .35 + .65 * Math.abs(Math.sin(t * s.s * 3 + s.p));
+      x.fillStyle = "rgba(220,232,255," + (a * .8).toFixed(2) + ")";
+      x.beginPath(); x.arc(s.x, s.y + Math.sin(t + s.p) * 3, s.r, 0, 6.28); x.fill();
+    });
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  addEventListener("resize", () => { size(); if (reduce) frame(); });
+  size(); frame();
+})();
+</script>
+</body>
+</html>
