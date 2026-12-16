@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oryon – Study Helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:rgba(7,13,30,.55); --surface:rgba(16,26,50,.58); --ink:#e9eefb; --muted:#a3b2cf;
+  --line:rgba(160,185,255,.2); --accent:#8fa2ff; --accent-ink:#0a1228; --soft:rgba(143,162,255,.16); --ok:#6fe0b8;
+  color-scheme:dark;
+}
+html{background:#0a1430}
+*{box-sizing:border-box}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+main{position:relative;z-index:1}
+.panel{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+select option{background:#14203d;color:#e9eefb}
+html{font-size:17px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header svg{flex:none}
+h1{font-size:1.6rem;margin:0;letter-spacing:.01em}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+select,textarea,button{font:inherit;color:inherit}
+select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:130px;resize:vertical}
+select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;flex:1 1 150px}
+button:active{transform:translateY(1px)}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.examples button{font-size:.82rem;padding:6px 10px;min-height:34px;background:var(--soft);border-color:transparent}
+#result{margin-top:16px;display:none}
+#result .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+#result .tag{font-size:.82rem;background:var(--soft);padding:3px 10px;border-radius:999px;color:var(--muted)}
+#output{white-space:pre-wrap;word-wrap:break-word;font-size:1rem;margin:0}
+.answer{border-left:4px solid var(--ok);padding-left:10px;font-weight:700}
+footer{margin-top:22px;color:var(--muted);font-size:.8rem;text-align:center}
+@media (max-width:480px){.row{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){#result.show{animation:rise .25s ease-out}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+[hidden]{display:none!important}
+header #gear{margin-left:auto;min-height:44px;min-width:44px;padding:0;font-size:1.2rem}
+#settings{margin-bottom:14px}
+.msg{max-width:92%;margin:10px 0;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;border:1px solid var(--line)}
+.msg.u{margin-left:auto;background:var(--accent);color:var(--accent-ink);border-color:transparent;border-bottom-right-radius:4px}
+.msg.b{background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-left-radius:4px}
+.msg .tag{display:inline-block;font-size:.78rem;background:var(--soft);color:var(--muted);padding:2px 10px;border-radius:999px;margin-bottom:6px}
+.msg .cp{float:right;min-height:30px;padding:2px 10px;font-size:.78rem}
+.composer{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 6px;align-items:flex-end}
+.composer textarea{min-height:48px;max-height:140px;flex:1;resize:none;background:var(--surface)}
+.composer .primary{flex:none;min-height:48px}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+      <rect width="44" height="44" rx="12" fill="var(--accent)"/>
+      <g fill="var(--accent-ink)"><circle cx="13" cy="12" r="2.6"/><circle cx="31" cy="12" r="2.6"/>
+      <circle cx="17" cy="22" r="2"/><circle cx="22" cy="22" r="2"/><circle cx="27" cy="22" r="2"/>
+      <circle cx="12" cy="34" r="2.6"/><circle cx="32" cy="34" r="2.6"/></g>
+    </svg>
+    <div><h1>Oryon</h1><p id="status">Loading brain…</p></div>
+    <button id="gear" aria-label="Settings" title="Settings">⚙</button>
+  </header>
+
+  <section class="panel" id="settings" hidden aria-label="Settings">
+    <div class="row">
+      <div><label for="lang">Answer language</label>
+        <select id="lang"><option value="auto">Auto (match my language)</option><option value="en">English</option><option value="az">Azərbaycanca</option></select></div>
+      <div><label for="detail">Solutions show</label>
+        <select id="detail"><option value="steps">Steps and answer</option><option value="answer">Answer only</option></select></div>
+    </div>
+    <div class="actions"><button id="about">Brain info</button><button id="wipe">Clear memory</button></div>
+  </section>
+
+  <section id="log" aria-live="polite"></section>
+  <div class="examples" id="chips"></div>
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="Ask in English or Azərbaycanca…"></textarea>
+    <button class="primary" id="send">Send</button>
+  </div>
+
+  <footer>Oryon v1.0 · runs in your browser · chats are saved only on this device</footer>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- Helpers ---------- */
+const $ = (id) => document.getElementById(id);
+let CUR = "en"; // language of the answer being generated
+const fmt = (n) => { if (!isFinite(n)) return String(n); const x = String(Math.round(n * 1e6) / 1e6); return CUR === "az" ? x.replace(".", ",") : x; };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Lowercase and strip Azerbaijani letters so "sürət" and "suret" are treated the same.
+const fold = (s) => s.toLowerCase().replace(/\u0307/g, "").replace(/ə/g, "e").replace(/ı/g, "i").replace(/ö/g, "o")
+  .replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/−/g, "-");
+
+const AZU = [["saniy[eə]|san", "s"], ["d[eə]qiq[eə]|d[eə]q", "min"], ["saat", "h"], ["kilometr", "km"], ["metr", "m"],
+  ["kq|kiloqram", "kg"], ["qram", "g"], ["q(?!\\p{L})", "g"], ["litr", "L"]];
+function azu(s) {
+  s = s.replace(/(\d),(\d)/g, "$1.$2").replace(/\/saat/gi, "/h").replace(/\/san(?:iy[eə])?(?![\p{L}])/giu, "/s");
+  for (const [w, u] of AZU) s = s.replace(new RegExp("(\\d)\\s*(?:" + w + ")\\p{L}*", "giu"), "$1 " + u);
+  return s;
+}
+
+const U = {"mm":["len",.001],"cm":["len",.01],"m":["len",1],"km":["len",1000],"s":["time",1],"min":["time",60],"h":["time",3600],"mg":["mass",1e-6],"g":["mass",.001],"kg":["mass",1],"m/s":["spd",1],"km/h":["spd",1/3.6],"m/s²":["acc",1],"N":["frc",1],"J":["en",1],"kJ":["en",1000],"W":["pow",1],"kW":["pow",1000],"V":["volt",1],"A":["cur",1],"Ω":["res",1],"ohm":["res",1],"ml":["vl",1e-6],"L":["vl",.001],"Pa":["prs",1],"kPa":["prs",1000]};
+function quantities(text) {
+  const re = /(-?\d+(?:[.,]\d+)?)\s*(km\/h|m\/s²|m\/s|kg|kJ|kW|kPa|ohm|min|ml|mm|mg|cm|km|Pa|Ω|g|N|J|W|V|A|s|h|m|L)(?![A-Za-z])/g;
+  const q = {}; let m;
+  while ((m = re.exec(text)) !== null) {
+    const u = U[m[2]];
+    if (!(u[0] in q)) q[u[0]] = { v: parseFloat(m[1].replace(",", ".")) * u[1], raw: m[1] + " " + m[2] };
+  }
+  return q;
+}
+
+/* ---------- Math engines ---------- */
+function parsePoly(side) {
+  const s = side.replace(/\s+/g, "").replace(/²/g, "^2").replace(/−/g, "-").replace(/,/g, ".");
+  if (!s) return null;
+  const terms = s.match(/[+-]?[^+-]+/g);
+  if (!terms) return null;
+  const c = [0, 0, 0];
+  for (const t of terms) {
+    const m = t.match(/^([+-]?)(\d*\.?\d*)\*?(x(?:\^([12]))?)?$/i);
+    if (!m || (m[2] === "" && !m[3])) return null;
+    c[m[3] ? (m[4] ? +m[4] : 1) : 0] += (m[1] === "-" ? -1 : 1) * (m[2] === "" ? 1 : parseFloat(m[2]));
+  }
+  return c;
+}
+function solveEquation(raw) {
+  const mm = raw.match(/[\dxX+\-*\/^().,²\s]*=[\dxX+\-*\/^().,²\s]*/);
+  if (!mm) return null;
+  const text = mm[0].trim().toLowerCase(), parts = text.split("=");
+  if (parts.length !== 2) return null;
+  const L = parsePoly(parts[0]), R = parsePoly(parts[1]);
+  if (!L || !R) return null;
+  const a = L[2] - R[2], b = L[1] - R[1], c = L[0] - R[0];
+  const out = ["Verilmiş tənlik: " + text, "Addım 1. Hər şeyi bir tərəfə keçir:"];
+  if (a !== 0) {
+    out.push("   " + fmt(a) + "x² + " + fmt(b) + "x + " + fmt(c) + " = 0   (a = " + fmt(a) + ", b = " + fmt(b) + ", c = " + fmt(c) + ")");
+    const D = b * b - 4 * a * c;
+    out.push("Addım 2. Diskriminant: D = b² − 4ac = " + fmt(b) + "² − 4·" + fmt(a) + "·" + fmt(c) + " = " + fmt(D));
+    if (D > 0) {
+      const x1 = (-b + Math.sqrt(D)) / (2 * a), x2 = (-b - Math.sqrt(D)) / (2 * a);
+      out.push("Addım 3. D > 0 olduğu üçün iki həqiqi kök var: x = (−b ± √D) / 2a");
+      out.push("   x₁ = " + fmt(x1) + ",  x₂ = " + fmt(x2));
+      out.push("Addım 4. Vyet teoremi ilə yoxla: x₁ + x₂ = " + fmt(x1 + x2) + " (olmalıdır " + fmt(-b / a) + "), x₁·x₂ = " + fmt(x1 * x2) + " (olmalıdır " + fmt(c / a) + ")");
+      out.push("@@ANSWER x = " + fmt(x1) + " və ya x = " + fmt(x2));
+    } else if (D === 0) {
+      out.push("Addım 3. D = 0 olduğu üçün bir ikiqat kök var: x = −b / 2a");
+      out.push("@@ANSWER x = " + fmt(-b / (2 * a)));
+    } else {
+      out.push("Addım 3. D < 0 olduğu üçün həqiqi kök yoxdur. Kompleks köklər:");
+      out.push("@@ANSWER x = " + fmt(-b / (2 * a)) + " ± " + fmt(Math.sqrt(-D) / (2 * Math.abs(a))) + "i");
+    }
+  } else if (b !== 0) {
+    out.push("   " + fmt(b) + "x + " + fmt(c) + " = 0");
+    out.push("Addım 2. Sabit həddi o biri tərəfə keçir: " + fmt(b) + "x = " + fmt(-c));
+    out.push("Addım 3. " + fmt(b) + "-ə böl: x = " + fmt(-c) + " / " + fmt(b));
+    out.push("Addım 4. Yoxla: tapılan x-i ilkin tənlikdə yerinə qoy.");
+    out.push("@@ANSWER x = " + fmt(-c / b));
+  } else {
+    out.push(c === 0 ? "İki tərəf eynidir: sonsuz sayda həll var." : "Tənlik yanlış bərabərliyə gətirir: həll yoxdur.");
+  }
+  return out.join("\n");
+}
+
+function parseXY(side) {
+  const terms = side.replace(/\s+/g, "").match(/[+-]?[^+-]+/g);
+  if (!terms) return null;
+  const c = { x: 0, y: 0, k: 0 };
+  for (const t of terms) {
+    const m = t.match(/^([+-]?)(\d*\.?\d*)\*?([xy])?$/i);
+    if (!m || (m[2] === "" && !m[3])) return null;
+    const v = (m[1] === "-" ? -1 : 1) * (m[2] === "" ? 1 : parseFloat(m[2]));
+    if (m[3]) c[m[3].toLowerCase()] += v; else c.k += v;
+  }
+  return c;
+}
+function solveSystem(raw) {
+  const eqs = raw.split(/[;,\n]|\b(?:and|və|ve)\b/i).map((s) => s.trim()).filter((s) => s.includes("="));
+  if (eqs.length !== 2) return null;
+  const rows = [];
+  for (const e of eqs) {
+    const p = e.split("=");
+    if (p.length !== 2) return null;
+    const L = parseXY(p[0]), R = parseXY(p[1]);
+    if (!L || !R) return null;
+    rows.push([L.x - R.x, L.y - R.y, R.k - L.k]);
+  }
+  const [a1, b1, c1] = rows[0], [a2, b2, c2] = rows[1], D = a1 * b2 - a2 * b1;
+  const out = ["Sistem: " + eqs.join("  və  "),
+    "Addım 1. Standart şəkil: " + fmt(a1) + "x + " + fmt(b1) + "y = " + fmt(c1) + "   |   " + fmt(a2) + "x + " + fmt(b2) + "y = " + fmt(c2),
+    "Addım 2. Determinant: D = a₁b₂ − a₂b₁ = " + fmt(D)];
+  if (D === 0) { out.push("D = 0: düz xətlər ya paraleldir (həll yoxdur), ya da üst-üstə düşür (sonsuz həll)."); return out.join("\n"); }
+  const Dx = c1 * b2 - c2 * b1, Dy = a1 * c2 - a2 * c1, x = Dx / D, y = Dy / D;
+  out.push("Addım 3. Dx = c₁b₂ − c₂b₁ = " + fmt(Dx) + ",  Dy = a₁c₂ − a₂c₁ = " + fmt(Dy));
+  out.push("Addım 4. x = Dx / D = " + fmt(x) + ",  y = Dy / D = " + fmt(y));
+  out.push("Addım 5. Yoxla: " + fmt(a1 * x + b1 * y) + " = " + fmt(c1) + " və " + fmt(a2 * x + b2 * y) + " = " + fmt(c2));
+  out.push("@@ANSWER x = " + fmt(x) + ", y = " + fmt(y));
+  return out.join("\n");
+}
+
+function solveArithmetic(raw) {
+  const cands = (raw.match(/\(?\d[\d+\-*\/().^%×÷\s]*\d\)?/g) || []).filter((c) => /[+\-*\/^%×÷]/.test(c)).sort((a, b) => b.length - a.length);
+  if (!cands.length) return null;
+  const expr = cands[0].trim(), clean = expr.replace(/×/g, "*").replace(/÷/g, "/").replace(/\^/g, "**");
+  if (!/^[\d+\-*\/().\s%]+$/.test(clean.replace(/\*\*/g, "*"))) return null;
+  const v = Function('"use strict"; return (' + clean + ')')();
+  if (typeof v !== "number" || !isFinite(v)) return null;
+  return "İfadə: " + expr + "\nAddım 1. Əvvəlcə mötərizələr, sonra qüvvət." +
+    "\nAddım 2. Vurma və bölmə (soldan sağa).\nAddım 3. Toplama və çıxma (soldan sağa).\n@@ANSWER " + fmt(v);
+}
+
+function convertUnits(raw) {
+  const m = raw.match(/(-?\d+(?:\.\d+)?)\s*([A-Za-z\/²]+)\s*(?:to|in|into|->|=\s*\??|neçə|nece|necə)\s*\??\s*([A-Za-z\/²]+)(?:\s+\p{L}+)*\s*\??\s*$/iu);
+  if (!m) return null;
+  const a = U[m[2]], b = U[m[3]];
+  if (!a || !b || a[0] !== b[0]) return null;
+  const v = parseFloat(m[1]);
+  return v + " " + m[2] + " → " + m[3] + " çevirməsi" +
+    "\nAddım 1. Əsas vahidə çevir: " + v + " " + m[2] + " = " + fmt(v * a[1]) + " (əsas vahid)" +
+    "\nAddım 2. 1 " + m[3] + " = " + fmt(b[1]) + " əsas vahid olduğu üçün böl." +
+    "\n@@ANSWER " + fmt(v * a[1] / b[1]) + " " + m[3];
+}
+
+function polyParse(s) {
+  s = s.replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3");
+  const ts = s.match(/[+-]?[^+-]+/g);
+  if (!ts) return null;
+  const c = {};
+  for (const x of ts) {
+    const m = x.match(/^([+-]?)(\d*\.?\d*)\*?(x(?:\^(\d+))?)?$/);
+    if (!m || (m[2] === "" && !m[3])) return null;
+    const d = m[3] ? (m[4] ? +m[4] : 1) : 0;
+    c[d] = (c[d] || 0) + (m[1] === "-" ? -1 : 1) * (m[2] === "" ? 1 : parseFloat(m[2]));
+  }
+  return c;
+}
+function polyStr(c) {
+  const ds = Object.keys(c).map(Number).sort((a, b) => b - a).filter((d) => c[d] !== 0);
+  if (!ds.length) return "0";
+  return ds.map((d, i) => {
+    const v = c[d], a = Math.abs(v);
+    return (v < 0 ? (i ? "- " : "-") : (i ? "+ " : "")) + (a === 1 && d !== 0 ? "" : fmt(a)) + (d === 0 ? "" : d === 1 ? "x" : "x^" + d);
+  }).join(" ");
+}
+function calculus(t, raw) {
+  const dv = /torem|derivative/.test(t), ig = /inteqral|integral/.test(t);
+  if (!dv && !ig) return null;
+  const cands = (raw.toLowerCase().match(/[0-9x+\-*^²³.\s]{2,}/g) || []).map((s) => s.trim()).filter((s) => /x/.test(s)).sort((a, b) => b.length - a.length);
+  const c = cands.length && polyParse(cands[0]);
+  if (!c) return null;
+  const r = {};
+  for (const k in c) {
+    const d = +k;
+    if (dv) { if (d > 0) r[d - 1] = (r[d - 1] || 0) + c[d] * d; } else r[d + 1] = (r[d + 1] || 0) + c[d] / (d + 1);
+  }
+  return "f(x) = " + polyStr(c) + (dv ? " funksiyasının törəməsi" : " funksiyasının inteqralı") +
+    (dv ? "\nAddım 1. Qüvvət qaydasını hər həddə ayrıca tətbiq et: (xⁿ)' = n·xⁿ⁻¹. Sabitin törəməsi 0-dır."
+        : "\nAddım 1. Qüvvət qaydasını hər həddə ayrıca tətbiq et: ∫xⁿ dx = xⁿ⁺¹ / (n+1).") +
+    "\nAddım 2. Nəticələri birləşdirib sadələşdir." +
+    "\n@@ANSWER " + (dv ? "f'(x) = " + polyStr(r) : "F(x) = " + polyStr(r) + " + C");
+}
+
+function geometry(t) {
+  let m;
+  if (/daire|circle|radius/.test(t) && (m = t.match(/radius\w*\s*[=:]?\s*(\d+(?:\.\d+)?)/) || t.match(/(\d+(?:\.\d+)?)\s*(?:sm|cm|m)?\s*radius/) || t.match(/\br\s*=\s*(\d+(?:\.\d+)?)/))) {
+    const r = +m[1], C = 2 * Math.PI * r, S = Math.PI * r * r;
+    return "Radiusu r = " + r + " olan dairə\nAddım 1. Çevrə uzunluğu: C = 2πr = " + fmt(C) + "\nAddım 2. Sahə: S = πr² = " + fmt(S) + "\n@@ANSWER C = " + fmt(C) + ", S = " + fmt(S);
+  }
+  if (/ucbucaq|triangle|hipotenuz|katet|pifaqor/.test(t)) {
+    const n = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    if (n.length < 2) return null;
+    const hy = t.match(/hipotenuz\w*\s*(?:=|:|is)?\s*(\d+(?:\.\d+)?)/);
+    if (hy) {
+      const c = +hy[1], a = n.find((v) => v !== c);
+      if (a === undefined || a >= c) return null;
+      return "Düzbucaqlı üçbucaq: hipotenuz c = " + c + ", katet a = " + a + "\nAddım 1. b² = c² − a² = " + fmt(c * c) + " − " + fmt(a * a) + " = " + fmt(c * c - a * a) +
+        "\nAddım 2. b = √" + fmt(c * c - a * a) + "\n@@ANSWER b = " + fmt(Math.sqrt(c * c - a * a));
+    }
+    const c = Math.sqrt(n[0] * n[0] + n[1] * n[1]);
+    return "Düzbucaqlı üçbucaq: katetlər a = " + n[0] + ", b = " + n[1] + "\nAddım 1. c² = a² + b² = " + fmt(n[0] * n[0]) + " + " + fmt(n[1] * n[1]) + " = " + fmt(c * c) +
+      "\nAddım 2. c = √" + fmt(c * c) + "\n@@ANSWER c = " + fmt(c);
+  }
+  return null;
+}
+
+/* ---------- Physics ---------- */
+const RULES = [
+  { ask: ["suret", "speed", "velocity"], need: ["len", "time"], f: "v = s / t", c: (q) => q.len.v / q.time.v, o: (v) => fmt(v) + " m/s (" + fmt(v * 3.6) + " km/saat)" },
+  { ask: ["yol", "mesafe", "nece metr", "nece km", "nece kilometr", "distance"], need: ["spd", "time"], f: "s = v·t", c: (q) => q.spd.v * q.time.v, o: (v) => fmt(v) + " m (" + fmt(v / 1000) + " km)" },
+  { ask: ["vaxt", "muddet", "nece saat", "nece deqiqe", "nece saniye", "how long"], need: ["len", "spd"], f: "t = s / v", c: (q) => q.len.v / q.spd.v, o: (v) => fmt(v) + " s (" + fmt(v / 60) + " dəqiqə)" },
+  { ask: ["tecil", "acceleration"], need: ["spd", "time"], f: "a = v / t (sükunət halından başlayırsa)", c: (q) => q.spd.v / q.time.v, o: (v) => fmt(v) + " m/s²" },
+  { ask: ["quvve", "force"], need: ["mass", "acc"], f: "F = m·a", c: (q) => q.mass.v * q.acc.v, o: (v) => fmt(v) + " N" },
+  { ask: ["ceki", "agirliq", "weight"], need: ["mass"], f: "P = m·g, g = 9,8 m/s²", c: (q) => q.mass.v * 9.8, o: (v) => fmt(v) + " N" },
+  { ask: ["kinetik"], need: ["mass", "spd"], f: "Ek = m·v² / 2", c: (q) => q.mass.v * q.spd.v ** 2 / 2, o: (v) => fmt(v) + " J" },
+  { ask: ["potensial"], need: ["mass", "len"], f: "Ep = m·g·h, g = 9,8 m/s²", c: (q) => q.mass.v * 9.8 * q.len.v, o: (v) => fmt(v) + " J" },
+  { ask: ["gorulen is", "mexaniki is", "work"], need: ["frc", "len"], f: "A = F·s", c: (q) => q.frc.v * q.len.v, o: (v) => fmt(v) + " J" },
+  { ask: ["guc", "qudret", "power"], need: ["en", "time"], f: "N = A / t", c: (q) => q.en.v / q.time.v, o: (v) => fmt(v) + " W" },
+  { ask: ["guc", "qudret", "power"], need: ["volt", "cur"], f: "P = U·I", c: (q) => q.volt.v * q.cur.v, o: (v) => fmt(v) + " W" },
+  { ask: ["cereyan", "current"], need: ["volt", "res"], f: "I = U / R", c: (q) => q.volt.v / q.res.v, o: (v) => fmt(v) + " A" },
+  { ask: ["gerginlik", "voltage"], need: ["cur", "res"], f: "U = I·R", c: (q) => q.cur.v * q.res.v, o: (v) => fmt(v) + " V" },
+  { ask: ["muqavimet", "resistance"], need: ["volt", "cur"], f: "R = U / I", c: (q) => q.volt.v / q.cur.v, o: (v) => fmt(v) + " Ω" },
+  { ask: ["sixliq", "density"], need: ["mass", "vl"], f: "ρ = m / V", c: (q) => q.mass.v / q.vl.v, o: (v) => fmt(v) + " kq/m³" }
+];
+function physics(t, raw) {
+  const q = quantities(raw);
+  let best = null, pos = -1;
+  for (const R of RULES) {
+    if (!R.need.every((k) => k in q)) continue;
+    for (const w of R.ask) { const i = t.lastIndexOf(w); if (i > pos) { pos = i; best = R; } }
+  }
+  if (!best) return null;
+  return "Verilir: " + Object.values(q).map((o) => o.raw).join(", ") +
+    "\nAddım 1. SI vahidlərinə çevir: " + best.need.map((k) => fmt(q[k].v)).join(", ") + " (əsas vahidlərlə)" +
+    "\nAddım 2. Düstur seç: " + best.f +
+    "\nAddım 3. SI qiymətlərini düsturda yerinə qoy və hesabla." +
+    "\nAddım 4. Vahidi və cavabın real olub-olmadığını yoxla." +
+    "\n@@ANSWER " + best.o(best.c(q));
+}
+
+/* ---------- Chemistry ---------- */
+const EL = {H:1.008,He:4.003,Li:6.94,Be:9.012,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Ne:20.18,Na:22.99,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,Ar:39.948,K:39.098,Ca:40.078,Ti:47.867,Cr:51.996,Mn:54.938,Fe:55.845,Co:58.933,Ni:58.693,Cu:63.546,Zn:65.38,Br:79.904,Ag:107.87,I:126.904,Ba:137.327,Au:196.967,Hg:200.59,Pb:207.2};
+const NAMES = [[/\bsu(?:yun|da|dan)?\b|\bwater\b/, "H2O"], [/karbon (?:qazi|dioksid)|carbon dioxide/, "CO2"], [/xlorid turs|hydrochloric/, "HCl"], [/sulfat turs|kukurd turs|sulfuric/, "H2SO4"],
+  [/ammonyak|ammonia/, "NH3"], [/metan|methane/, "CH4"], [/qlukoza|glucose/, "C6H12O6"], [/natrium hidroksid|sodium hydroxide/, "NaOH"], [/\bduz\b|xlorid natrium|table salt/, "NaCl"]];
+function molarMass(f) {
+  const st = [{}]; let i = 0;
+  const num = () => { let n = ""; while (/\d/.test(f[i] || "")) n += f[i++]; return n ? +n : 1; };
+  while (i < f.length) {
+    const ch = f[i], top = st[st.length - 1];
+    if (ch === "(") { st.push({}); i++; }
+    else if (ch === ")") {
+      i++; const k = num(), inner = st.pop();
+      if (!st.length) return null;
+      for (const e in inner) st[st.length - 1][e] = (st[st.length - 1][e] || 0) + inner[e] * k;
+    } else if (/[A-Z]/.test(ch)) {
+      let e = ch; i++;
+      if (/[a-z]/.test(f[i] || "")) e += f[i++];
+      if (!(e in EL)) return null;
+      top[e] = (top[e] || 0) + num();
+    } else return null;
+  }
+  if (st.length !== 1) return null;
+  let M = 0; const parts = [];
+  for (const e in st[0]) { M += EL[e] * st[0][e]; parts.push(st[0][e] + "×" + EL[e] + " (" + e + ")"); }
+  return { M, parts };
+}
+function chemistry(t, raw) {
+  if (!/mol/.test(t)) return null;
+  let f = null;
+  for (const [re, formula] of NAMES) if (re.test(t)) { f = formula; break; }
+  if (!f) {
+    const m = raw.match(/\b(?:[A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*){2,}\b|\b[A-Z][a-z]?\d+\b/g);
+    if (m) f = m.find((x) => molarMass(x));
+  }
+  const r = f && molarMass(f);
+  if (!r) return null;
+  const gm = raw.match(/(\d+(?:\.\d+)?)\s*g\b/), mm = raw.match(/(\d+(?:\.\d+)?)\s*mol\b/);
+  const out = ["Maddə: " + f, "Addım 1. Molyar kütlə: M = " + r.parts.join(" + ") + " = " + fmt(r.M) + " q/mol"];
+  if (mm) {
+    out.push("Addım 2. m = n·M = " + mm[1] + " × " + fmt(r.M));
+    out.push("@@ANSWER m = " + fmt(+mm[1] * r.M) + " q");
+  } else if (gm) {
+    const n = +gm[1] / r.M;
+    out.push("Addım 2. n = m / M = " + gm[1] + " / " + fmt(r.M) + " = " + fmt(n) + " mol");
+    out.push("Addım 3. Hissəciklərin sayı: N = n·Nₐ = " + fmt(n) + " × 6,022·10²³ = " + (n * 6.022e23).toExponential(3).replace(".", ","));
+    out.push("@@ANSWER n = " + fmt(n) + " mol");
+  } else out.push("@@ANSWER M = " + fmt(r.M) + " q/mol");
+  return out.join("\n");
+}
+
+/* ---------- Everyday word problems ---------- */
+function wordProblem(t) {
+  const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (nums.length < 2) return null;
+  let m;
+  if (/faiz|%/.test(t)) {
+    if (/nece faiz/.test(t)) {
+      const a = Math.min(nums[0], nums[1]), b = Math.max(nums[0], nums[1]);
+      return "Hissə " + a + ", bütöv " + b + "\nAddım 1. Hissəni bütövə böl: " + a + " / " + b + " = " + fmt(a / b) + "\nAddım 2. 100-ə vur.\n@@ANSWER " + fmt(a / b * 100) + "%";
+    }
+    if ((m = t.match(/(\d+(?:\.\d+)?)\s*(?:faiz|%)/))) {
+      const p = +m[1], base = nums.find((v, i) => i !== nums.indexOf(p));
+      return "Ədədin faizini tapmaq\nAddım 1. Faizi kəsrə çevir: " + p + "% = " + fmt(p / 100) + "\nAddım 2. Ədədə vur: " + fmt(p / 100) + " × " + base + "\n@@ANSWER " + fmt(p / 100 * base);
+    }
+  }
+  if ((m = t.match(/(?:her|bir)\s+\S+\s+(\d+(?:\.\d+)?)\s*(?:manat|azn|qepik)/))) {
+    const price = +m[1], qty = nums.find((v, i) => i !== nums.indexOf(price));
+    if (qty !== undefined)
+      return "Mən belə başa düşdüm: bir vahidin qiyməti " + price + ", miqdar " + qty + ".\nAddım 1. Ümumi qiymət = miqdar × vahidin qiyməti\nAddım 2. " + qty + " × " + price + "\n@@ANSWER " + fmt(qty * price);
+  }
+  if (!/\?|nece|ne qeder|tap|hesabla/.test(t)) return null;
+  const ops = [["bölmə", /beraber|bol|paylas|orta|hisse/], ["vurma", /\bher\b|defe|hasil|vur/],
+    ["çıxma", /qal(?:ir|di|an)|ferq|artiq|nece az|verdi|itirdi|xercledi|azaldi/], ["toplama", /cemi|umumi|hamisi|birlikde|toplam|elave|artdi|ustelik/]];
+  for (const [name, re] of ops) {
+    const k = t.match(re);
+    if (!k) continue;
+    let v, expr;
+    if (name === "toplama") { v = nums.reduce((a, b) => a + b, 0); expr = nums.join(" + "); }
+    else if (name === "vurma") { v = nums.reduce((a, b) => a * b, 1); expr = nums.join(" × "); }
+    else if (name === "çıxma") { v = nums.slice(1).reduce((a, b) => a - b, nums[0]); expr = nums.join(" − "); }
+    else { if (!nums[1]) return null; v = nums[0] / nums[1]; expr = nums[0] + " ÷ " + nums[1]; }
+    return "Mən belə başa düşdüm: əməliyyat " + name + " (açar söz: «" + k[0] + "»).\nAddım 1. Məsələdəki ədədləri ayır: " + nums.join(", ") +
+      "\nAddım 2. Hesabla: " + expr + "\nQeyd: nəticə düzgün görünmürsə, məsələni daha qısa yaz və ədədləri aydın göstər.\n@@ANSWER " + fmt(v);
+  }
+  return null;
+}
+
+/* ---------- Language core ---------- */
+const AZW = new Set("nece tap hesabla hell et ve ile ucun nedir salam sag ol tesekkur mene meni ver yaz izah haqqinda sual olan bu ne qeder her cemi gedir verib alib var yox daha etrafli niye danis cavab dilinde".split(" "));
+function detectLang(text) {
+  if (/[əıöüşçğƏİÖÜŞÇĞ]/.test(text)) return "az";
+  const w = fold(text).match(/[a-z]+/g) || [];
+  if (!w.length) return null;
+  const n = w.filter((x) => AZW.has(x)).length;
+  if (n > 0 && n >= w.length * 0.2) return "az";
+  return w.some((x) => x.length >= 3) ? "en" : null;
+}
+const L = (en, az) => (CUR === "az" ? az : en);
+const P = (s) => { const i = s.indexOf(" | "); return i < 0 ? s : CUR === "az" ? s.slice(i + 3) : s.slice(0, i); };
+
+// The step-by-step solvers write Azerbaijani text; this table renders it in English.
+const OPS = { "toplama": "addition", "çıxma": "subtraction", "vurma": "multiplication", "bölmə": "division" };
+const TR = [
+  [/Verilmiş tənlik: /g, "Given equation: "], [/Hər şeyi bir tərəfə keçir:/g, "Move everything to one side:"],
+  [/Diskriminant: /g, "Discriminant: "], [/D > 0 olduğu üçün iki həqiqi kök var:/g, "Since D > 0, there are two real roots:"],
+  [/Vyet teoremi ilə yoxla:/g, "Check with Vieta's formulas:"], [/\(olmalıdır /g, "(should be "],
+  [/ və ya /g, " or "], [/D = 0 olduğu üçün bir ikiqat kök var:/g, "Since D = 0, there is one double root:"],
+  [/D < 0 olduğu üçün həqiqi kök yoxdur\. Kompleks köklər:/g, "Since D < 0, there are no real roots. Complex roots:"],
+  [/Sabit həddi o biri tərəfə keçir:/g, "Move the constant to the other side:"], [/(\S+)-ə böl: /g, "Divide by $1: "],
+  [/Yoxla: tapılan x-i ilkin tənlikdə yerinə qoy\./g, "Check: substitute x back into the original equation."],
+  [/İki tərəf eynidir: sonsuz sayda həll var\./g, "Both sides are identical: infinitely many solutions."],
+  [/Tənlik yanlış bərabərliyə gətirir: həll yoxdur\./g, "The equation reduces to a false statement: no solution."],
+  [/Sistem: /g, "System: "], [/  və  /g, "  and  "], [/Standart şəkil: /g, "Standard form: "],
+  [/D = 0: düz xətlər ya paraleldir \(həll yoxdur\), ya da üst-üstə düşür \(sonsuz həll\)\./g, "D = 0: the lines are parallel (no solution) or identical (infinitely many)."],
+  [/Yoxla: /g, "Check: "], [/İfadə: /g, "Expression: "], [/Əvvəlcə mötərizələr, sonra qüvvət\./g, "Brackets first, then powers."],
+  [/Vurma və bölmə \(soldan sağa\)\./g, "Multiplication and division (left to right)."], [/Toplama və çıxma \(soldan sağa\)\./g, "Addition and subtraction (left to right)."],
+  [/ → (\S+) çevirməsi/g, " → $1 conversion"], [/Əsas vahidə çevir: /g, "Convert to the base unit: "], [/\(əsas vahid\)/g, "(base unit)"],
+  [/1 (\S+) = (\S+) əsas vahid olduğu üçün böl\./g, "1 $1 = $2 base units, so divide by it."],
+  [/f\(x\) = (.*) funksiyasının törəməsi/g, "Derivative of f(x) = $1"], [/f\(x\) = (.*) funksiyasının inteqralı/g, "Integral of f(x) = $1"],
+  [/Qüvvət qaydasını hər həddə ayrıca tətbiq et:/g, "Apply the power rule to each term:"], [/Sabitin törəməsi 0-dır\./g, "The derivative of a constant is 0."],
+  [/Nəticələri birləşdirib sadələşdir\./g, "Combine the terms and simplify."],
+  [/Radiusu r = (\S+) olan dairə/g, "Circle with r = $1"], [/Çevrə uzunluğu: /g, "Circumference: "], [/Sahə: /g, "Area: "],
+  [/Düzbucaqlı üçbucaq: /g, "Right triangle: "], [/hipotenuz c/g, "hypotenuse c"], [/katetlər a/g, "legs a"], [/katet a/g, "leg a"],
+  [/Verilir: /g, "Given: "], [/SI vahidlərinə çevir: /g, "Convert to SI units: "], [/ \(əsas vahidlərlə\)/g, " (base units)"],
+  [/Düstur seç: /g, "Choose the formula: "], [/\(sükunət halından başlayırsa\)/g, "(starting from rest)"],
+  [/SI qiymətlərini düsturda yerinə qoy və hesabla\./g, "Substitute the SI values into the formula and calculate."],
+  [/Vahidi və cavabın real olub-olmadığını yoxla\./g, "Check the unit and whether the answer is realistic."],
+  [/km\/saat/g, "km/h"], [/ dəqiqə\)/g, " min)"], [/kq\/m³/g, "kg/m³"],
+  [/Maddə: /g, "Substance: "], [/Molyar kütlə: /g, "Molar mass: "], [/ q\/mol/g, " g/mol"], [/(= \S+) q$/gm, "$1 g"],
+  [/Hissəciklərin sayı: /g, "Number of particles: "],
+  [/Hissə (\S+), bütöv (\S+)/g, "Part $1, whole $2"], [/Hissəni bütövə böl: /g, "Divide the part by the whole: "], [/100-ə vur\./g, "Multiply by 100."],
+  [/Ədədin faizini tapmaq/g, "Finding a percent of a number"], [/Faizi kəsrə çevir: /g, "Convert the percent to a fraction: "], [/Ədədə vur: /g, "Multiply by the number: "],
+  [/Mən belə başa düşdüm: bir vahidin qiyməti (\S+), miqdar (\S+)\./g, "Here is how I read it: unit price $1, quantity $2."],
+  [/Ümumi qiymət = miqdar × vahidin qiyməti/g, "Total price = quantity × unit price"],
+  [/Mən belə başa düşdüm: əməliyyat (\S+) \(açar söz: «(.*?)»\)\./g, (m, op, k) => "Here is how I read it: the operation is " + (OPS[op] || op) + " (keyword: “" + k + "”)."],
+  [/Məsələdəki ədədləri ayır: /g, "Pick out the numbers in the problem: "], [/Hesabla: /g, "Calculate: "],
+  [/Qeyd: nəticə düzgün görünmürsə, məsələni daha qısa yaz və ədədləri aydın göstər\./g, "Note: if the result looks wrong, rewrite the problem more briefly and state the numbers clearly."],
+  [/ və /g, " and "], [/ · həll olundu/g, " · solved"], [/Vahid çevirmə/g, "Unit conversion"], [/Tənliklər sistemi/g, "System of equations"],
+  [/Törəmə \/ inteqral/g, "Derivative / integral"], [/Tənlik/g, "Equation"], [/Hesablama/g, "Calculation"], [/Həndəsə/g, "Geometry"],
+  [/Kimya/g, "Chemistry"], [/Fizika/g, "Physics"], [/Mətn məsələsi/g, "Word problem"], [/Addım/g, "Step"]
+];
+const tr = (s) => TR.reduce((t, [re, to]) => t.replace(re, to), s);
+
+/* ---------- Knowledge base (EN | AZ pairs) ---------- */
+const KB = [
+  { k: ["suret", "speed", "velocity", "km/h", "m/s"], n: "Uniform motion | Bərabərsürətli hərəkət", f: ["v = s / t", "s = v·t", "t = s / v"], tip: "Divide km/h by 3.6 to get m/s. | km/saat-ı m/s-ə çevirmək üçün 3.6-ya böl." },
+  { k: ["tecil", "acceleration"], n: "Acceleration | Təcil", f: ["a = (v − v₀) / t", "v = v₀ + a·t", "s = v₀·t + a·t²/2"], tip: "Slowing down means negative acceleration. | Yavaşlama zamanı təcil mənfi olur." },
+  { k: ["quvve", "kutle", "nyuton", "newton", "force", "mass"], n: "Newton's second law | Nyutonun ikinci qanunu", f: ["F = m·a", "Weight: P = m·g (g ≈ 9.8 m/s²) | Ağırlıq: P = m·g (g ≈ 9.8 m/s²)"], tip: "Draw every force on the body before writing F = ma. | F = ma yazmazdan əvvəl cismə təsir edən bütün qüvvələri çək." },
+  { k: ["enerji", "energy", "kinetik", "kinetic", "potensial", "potential"], n: "Work and energy | İş və enerji", f: ["Ek = m·v² / 2", "Ep = m·g·h", "A = F·s·cos α"], tip: "Energy is conserved when there is no friction. | Sürtünmə yoxdursa, enerji saxlanılır." },
+  { k: ["guc", "qudret", "power", "vatt", "watt"], n: "Power | Güc", f: ["N = A / t", "N = F·v"], tip: "1 kW = 1000 W. | 1 kVt = 1000 Vt." },
+  { k: ["gerginlik", "cereyan", "muqavimet", "voltage", "current", "resistance", "ohm"], n: "Electric circuits (Ohm's law) | Elektrik dövrəsi (Om qanunu)", f: ["I = U / R", "R = R₁ + R₂ (series | ardıcıl)", "1/R = 1/R₁ + 1/R₂ (parallel | paralel)", "P = U·I"], tip: "In series the current is the same; in parallel the voltage is the same. | Ardıcıl birləşmədə cərəyan, paralel birləşmədə gərginlik eynidir." },
+  { k: ["tezyiq", "pressure", "paskal"], n: "Pressure | Təzyiq", f: ["p = F / S", "p = ρ·g·h"], tip: "Write the area in m². | Sahəni m² ilə yaz." },
+  { k: ["sixliq", "density"], n: "Density | Sıxlıq", f: ["ρ = m / V", "m = ρ·V"], tip: "Water: 1000 kg/m³ = 1 g/cm³. | Su: 1000 kq/m³ = 1 q/sm³." },
+  { k: ["mol", "molyar", "molar"], n: "Amount of substance | Maddə miqdarı", f: ["n = m / M", "N = n·Nₐ (Nₐ = 6.02·10²³)", "V = n·22.4 L"], tip: "Add atomic masses from the periodic table to get M. | M-i tapmaq üçün Mendeleyev cədvəlindəki atom kütlələrini topla." },
+  { k: ["konsentrasiya", "mehlul", "concentration", "solution"], n: "Solutions | Məhlullar", f: ["C = n / V (mol/L)", "ω = m(solute) / m(solution) · 100%"], tip: "Write the volume in litres. | Həcmi litrlə yaz." },
+  { k: ["ph", "turs", "qelev", "acid"], n: "Acids and pH | Turşular və pH", f: ["pH = −lg[H⁺]", "pH + pOH = 14"], tip: "pH < 7 acidic, 7 neutral, > 7 basic. | pH < 7 turşu, 7 neytral, > 7 qələvi mühitdir." },
+  { k: ["reaksiya", "emsal", "reaction", "balance"], n: "Reaction equations | Reaksiya tənlikləri", f: ["Count each element on both sides | Hər elementi iki tərəfdə say", "Change coefficients, never subscripts | Əmsalları dəyiş, indeksləri heç vaxt"], tip: "Balance metals first, then non-metals, then H and O. | Əvvəl metalları, sonra qeyri-metalları, axırda H və O-nu bərabərləşdir." },
+  { k: ["oksidles", "reduksiya", "redox", "oxidation"], n: "Redox | Oksidləşmə-reduksiya", f: ["Oxidation = losing electrons | Oksidləşmə = elektron vermə", "Reduction = gaining electrons | Reduksiya = elektron alma"], tip: "Write oxidation states above each element. | Hər elementin üstündə oksidləşmə dərəcəsini yaz." },
+  { k: ["torem", "derivative"], n: "Derivatives | Törəmə", f: ["(xⁿ)' = n·xⁿ⁻¹", "(f·g)' = f'g + fg'", "(f/g)' = (f'g − fg') / g²"], tip: "Simplify the function before differentiating. | Törəmə almazdan əvvəl funksiyanı sadələşdir." },
+  { k: ["inteqral", "integral"], n: "Integrals | İnteqral", f: ["∫xⁿ dx = xⁿ⁺¹/(n+1) + C", "∫eˣ dx = eˣ + C"], tip: "Always add + C to indefinite integrals. | Qeyri-müəyyən inteqralda həmişə + C yaz." },
+  { k: ["ucbucaq", "hipotenuz", "pifaqor", "katet", "triangle", "pythag", "hypotenuse"], n: "Right triangle | Düzbucaqlı üçbucaq", f: ["a² + b² = c²", "sin α = opposite / hypotenuse | sin α = qarşı katet / hipotenuz", "S = a·b / 2"], tip: "Find the hypotenuse first: it is opposite the right angle. | Əvvəl hipotenuzu tap: o, düz bucağın qarşısındadır." },
+  { k: ["daire", "radius", "cevre", "circle"], n: "Circle | Dairə", f: ["C = 2πr", "S = πr²"], tip: "Diameter = 2 × radius. | Diametr = 2 × radius." },
+  { k: ["loqarifm", "logarithm"], n: "Logarithms | Loqarifm", f: ["lg(ab) = lg a + lg b", "lg(a/b) = lg a − lg b", "lg(aⁿ) = n·lg a"], tip: "The argument of a logarithm must be positive. | Loqarifmin daxili müsbət olmalıdır." },
+  { k: ["kvadrat", "quadratic", "diskriminant", "discriminant"], n: "Quadratic equations | Kvadrat tənliklər", f: ["D = b² − 4ac", "x = (−b ± √D) / 2a"], tip: "If D < 0 there are no real roots. | D < 0 olarsa, həqiqi kök yoxdur." }
+];
+function findTopic(text) {
+  const t = fold(text);
+  let best = null, score = 0;
+  for (const it of KB) { const s = it.k.filter((w) => t.includes(w)).length; if (s > score) { score = s; best = it; } }
+  return best;
+}
+
+/* ---------- Solver chain ---------- */
+function smartSolve(text) {
+  const raw = azu(text), t = fold(raw);
+  const tries = [
+    ["Vahid çevirmə", () => convertUnits(raw)], ["Tənliklər sistemi", () => solveSystem(raw)], ["Törəmə / inteqral", () => calculus(t, raw)],
+    ["Tənlik", () => solveEquation(raw)], ["Hesablama", () => solveArithmetic(raw)], ["Həndəsə", () => geometry(t)],
+    ["Kimya", () => chemistry(t, raw)], ["Fizika", () => physics(t, raw)], ["Mətn məsələsi", () => wordProblem(t)]
+  ];
+  for (const [label, fn] of tries) {
+    let r = null;
+    try { r = fn(); } catch (e) { r = null; }
+    if (r) return { label: label + " · həll olundu", text: r, canon: true };
+  }
+  return null;
+}
+function modeSolve(text) {
+  const smart = smartSolve(text);
+  if (smart) return smart;
+  const topic = findTopic(text), givens = Object.values(quantities(azu(text))).map((o) => o.raw);
+  const out = [L("Problem: ", "Məsələ: ") + text.trim().slice(0, 200), "",
+    L("Step 1. Read carefully and list what is GIVEN and what is ASKED.", "Addım 1. Diqqətlə oxu: nə VERİLİB, nə AXTARILIR, yaz."),
+    givens.length ? L("   Given values found: ", "   Tapılan verilənlər: ") + givens.join(", ") : L("   Write each known value with its unit.", "   Hər məlum kəmiyyəti vahidi ilə yaz."),
+    L("Step 2. Convert all units to SI (m, kg, s) before calculating.", "Addım 2. Hesablamadan əvvəl bütün vahidləri SI-yə (m, kq, s) çevir.")];
+  if (topic) {
+    out.push(L("Step 3. Topic detected: ", "Addım 3. Aşkar edilən mövzu: ") + P(topic.n) + L(". Useful formulas:", ". Faydalı düsturlar:"));
+    topic.f.forEach((x) => out.push("   • " + P(x)));
+    out.push(L("Step 4. Pick the formula that contains your unknown and only known quantities.", "Addım 4. Axtarılan kəmiyyəti və yalnız məlum kəmiyyətləri olan düsturu seç."));
+    out.push(L("Step 5. Rearrange for the unknown, then substitute the numbers.", "Addım 5. Düsturu axtarılana görə düzəlt, sonra ədədləri yerinə qoy."));
+    out.push(L("Step 6. Check the unit and whether the answer is realistic.", "Addım 6. Vahidi və cavabın real olub-olmadığını yoxla."), "", L("Tip: ", "Məsləhət: ") + P(topic.tip));
+  } else {
+    out.push(L("Step 3. Name the topic and write the rule or formula that links the values.", "Addım 3. Mövzunu adlandır və kəmiyyətləri əlaqələndirən qaydanı və ya düsturu yaz."));
+    out.push(L("Step 4. Solve with letters first, then substitute the numbers.", "Addım 4. Əvvəlcə hərflərlə həll et, sonra ədədləri yerinə qoy."));
+    out.push(L("Step 5. Check the unit and whether the answer is realistic.", "Addım 5. Vahidi və cavabın real olub-olmadığını yoxla."), "");
+    out.push(L("Tip: I solve equations, systems, unit conversions, polynomial derivatives and integrals, circles, right triangles, physics formulas, molar masses and simple word problems. Write numbers with units (for example “150 km”, “2 h”) and a question phrase such as “find the speed”.",
+      "Məsləhət: Mən tənlikləri, sistemləri, vahid çevirmələrini, törəmə və inteqralı, dairə və üçbucağı, fizika düsturlarını, molyar kütləni və sadə mətn məsələlərini həll edirəm. Ədədləri vahidlərlə yaz (məsələn «150 km», «2 saat») və sual ifadəsi əlavə et (məsələn «sürəti tap»)."));
+  }
+  return { label: topic ? P(topic.n) + L(" · method", " · metod") : L("General method", "Ümumi metod"), text: out.join("\n") };
+}
+
+/* ---------- Writing / quiz / explain cores ---------- */
+function topicOf(text) {
+  let s = text.replace(/\b(?:haqqında|haqqinda|barədə|barede|esse|essay|məqalə|meqale|planı|plani|yaz|yazın|yazin|izah et|sual ver|test)\b/gi, " ");
+  let prev;
+  do { prev = s; s = s.replace(/^[\s,:.-]*(?:please|write|make|give|create|prepare|explain|tell|me|a|an|the|essay|article|plan|outline|quiz|test|practice|questions?|about|on|for|what|is|are|help|my|to)\b/i, ""); } while (s !== prev);
+  s = s.replace(/\s+/g, " ").replace(/^[\s:,.-]+|[\s.?!:,-]+$/g, "");
+  return s || L("your topic", "mövzu");
+}
+function modePlan(text) {
+  const t = topicOf(text);
+  return { label: L("Essay / article plan", "Esse / məqalə planı"), text: [
+    L("Topic: ", "Mövzu: ") + cap(t), "",
+    L("1. Title idea", "1. Başlıq ideyası"), L("   A short, specific title that names the topic and hints at your position.", "   Mövzunu adlandıran və mövqeyini hiss etdirən qısa, konkret başlıq."), "",
+    L("2. Introduction (3–4 sentences)", "2. Giriş (3–4 cümlə)"),
+    L("   • Hook: a surprising fact, question or short example about “" + t + "”.", "   • Diqqətçəkən başlanğıc: «" + t + "» barədə təəccüblü fakt, sual və ya qısa nümunə."),
+    L("   • Background: why this topic matters today.", "   • Fon: bu mövzu bu gün niyə vacibdir."),
+    L("   • Thesis: one sentence with your main claim.", "   • Tezis: əsas fikrini bir cümlə ilə yaz."),
+    L("     Template: “" + cap(t) + " is important because ___, ___ and ___.”", "     Şablon: «" + cap(t) + " ona görə vacibdir ki, ___, ___ və ___.»"), "",
+    L("3. Body paragraph 1: first argument", "3. Əsas hissə 1: birinci arqument"), L("   Claim → evidence (fact, number or quote) → explanation → link to the thesis.", "   İddia → dəlil (fakt, rəqəm və ya sitat) → izah → tezisə keçid."), "",
+    L("4. Body paragraph 2: second argument", "4. Əsas hissə 2: ikinci arqument"), L("   Same structure. Use a different type of evidence.", "   Eyni quruluş. Fərqli növ dəlildən istifadə et."), "",
+    L("5. Body paragraph 3: counter-argument", "5. Əsas hissə 3: əks fikir"), L("   State the opposite view fairly, then explain why your position is stronger.", "   Əks mövqeyi ədalətlə göstər, sonra öz mövqeyinin niyə daha güclü olduğunu izah et."), "",
+    L("6. Conclusion (3 sentences)", "6. Nəticə (3 cümlə)"), L("   • Restate the thesis in new words.", "   • Tezisi yeni sözlərlə təkrarla."),
+    L("   • Sum up the 2–3 main points.", "   • 2–3 əsas fikri yekunlaşdır."), L("   • End with a forward-looking thought or a call to action.", "   • Gələcəyə baxan fikir və ya çağırışla bitir."), "",
+    L("Checklist: one idea per paragraph · linking words (however, therefore, for example) · read it aloud once.", "Yoxlama siyahısı: hər abzasda bir fikir · bağlayıcı sözlər (lakin, buna görə, məsələn) · bir dəfə ucadan oxu.")].join("\n"), src: "plan" };
+}
+function modeQuiz(text) {
+  const topic = findTopic(text), name = topic ? P(topic.n) : topicOf(text);
+  const q = [L("Self-check: ", "Özünü yoxla: ") + cap(name), "",
+    L("1. Explain the main idea of “" + name + "” in your own words.", "1. «" + name + "» mövzusunun əsas ideyasını öz sözlərinlə izah et."),
+    L("2. Give one real-life example where it applies.", "2. Bu mövzunun tətbiq olunduğu bir real həyat nümunəsi ver.")];
+  if (topic) {
+    q.push(L("3. Write the main formulas from memory, then name every symbol and its unit:", "3. Əsas düsturları yaddan yaz, sonra hər simvolu və vahidini adlandır:"));
+    topic.f.forEach((x) => q.push("      " + P(x).split(/[=:]/)[0].trim() + " …"));
+    q.push(L("4. What happens to the result if you double one of the inputs?", "4. Daxil olan kəmiyyətlərdən birini 2 dəfə artırsan, nəticə necə dəyişər?"));
+  } else {
+    q.push(L("3. Pick the 3 most important terms and explain each in one sentence.", "3. Ən vacib 3 anlayışı seç və hər birini bir cümlə ilə izah et."));
+    q.push(L("4. What is the most common mistake students make here, and how do you avoid it?", "4. Şagirdlərin bu mövzuda ən çox buraxdığı səhv nədir və ondan necə qaçmaq olar?"));
+  }
+  q.push(L("5. Invent a new question on this topic and solve it.", "5. Bu mövzuda yeni bir sual düşün və onu həll et."),
+    L("6. Explain the topic to a younger student in 3 sentences.", "6. Mövzunu daha kiçik sinif şagirdinə 3 cümlə ilə izah et."), "",
+    L("How to use: answer on paper first, then check your notes. Redo the ones you missed tomorrow.", "Necə istifadə etməli: əvvəl kağızda cavab ver, sonra qeydlərinlə yoxla. Səhv etdiklərini sabah təkrar həll et."));
+  return { label: L("Self-check questions", "Özünü yoxlama sualları"), text: q.join("\n"), src: "quiz" };
+}
+function modeExplain(text) {
+  const topic = findTopic(text), name = topic ? P(topic.n) : topicOf(text);
+  const out = [L("Study guide: ", "Öyrənmə bələdçisi: ") + cap(name), "", L("1. Big picture: write one sentence saying what this topic is about.", "1. Ümumi mənzərə: bu mövzunun nə haqqında olduğunu bir cümlə ilə yaz.")];
+  if (topic) {
+    out.push(L("2. Core formulas / rules:", "2. Əsas düsturlar / qaydalar:"));
+    topic.f.forEach((x) => out.push("   • " + P(x)));
+    out.push(L("3. Watch out: ", "3. Diqqət et: ") + P(topic.tip));
+  } else {
+    out.push(L("2. Key terms: list 5 words you must know and define each.", "2. Əsas terminlər: bilməli olduğun 5 sözü yaz və hər birini izah et."));
+    out.push(L("3. Rules or laws: write the 2–3 most important statements.", "3. Qaydalar və qanunlar: ən vacib 2–3 müddəanı yaz."));
+  }
+  out.push(L("4. Worked example: solve one simple problem with every step written out.", "4. Həll olunmuş nümunə: sadə bir məsələni hər addımı yazmaqla həll et."),
+    L("5. Practice: do 3 problems, one easy, one medium, one hard.", "5. Məşq: 3 məsələ həll et: biri asan, biri orta, biri çətin."),
+    L("6. Review: summarize the topic in 5 lines without looking.", "6. Təkrar: mövzunu baxmadan 5 sətirdə yekunlaşdır."));
+  return { label: L("Study guide", "Öyrənmə bələdçisi"), text: out.join("\n"), src: "explain" };
+}
+
+/* ---------- Neural intent core ---------- */
+const BRAIN = { inputs: 512, hidden: 24, lr: 0.35, epochs: 160, seed: 7 };
+const INTENTS = ["solve", "plan", "quiz", "explain", "greet", "thanks", "help", "more", "lang_az", "lang_en", "about"];
+const DATA = {
+  solve: ["solve x^2-5x+6=0", "find x if 3x+7=22", "calculate 12*7+5", "what is 15% of 200", "convert 5 km to m", "a car travels 150 km in 2 h find its speed",
+    "how many moles in 36 g of water", "find the derivative of 3x^2+2x", "hypotenuse of a triangle with legs 3 and 4", "area of a circle with radius 5",
+    "find the force if mass is 2 kg and acceleration is 3 m/s2", "x+y=10, x-y=2", "tənliyi həll et x^2-5x+6=0", "hesabla 12*7+5", "80-in 25 faizi neçə edir",
+    "72 km/saat neçə m/s edir", "sürətini tap 150 km 2 saat", "49 q H2SO4 neçə mol edir", "3x^2+2x funksiyasının törəməsini tap",
+    "sinifdə 12 oğlan və 15 qız var cəmi neçə şagird var", "əli 3 kq alma alıb hər kq 2 manat neçə manat verib", "radiusu 5 olan dairənin sahəsi"],
+  plan: ["write an essay about climate change", "essay plan on social media", "make an outline for an article about health", "help me write an article about technology",
+    "structure for my essay on education", "write a plan for an essay about friendship", "esse yaz sosial şəbəkələr haqqında", "məqalə planı hazırla", "təhsil haqqında esse yaz",
+    "inşa yazmağa kömək et", "ekologiya haqqında məqalə yaz", "esse planı lazımdır"],
+  quiz: ["quiz me on newton's laws", "give me practice questions on photosynthesis", "test me on algebra", "make a quiz about chemistry", "self check questions on derivatives",
+    "mənə sual ver nyuton qanunları haqqında", "özümü yoxlamaq üçün test hazırla", "kimya üzrə test hazırla", "mənə məşq sualları ver", "bu mövzu üzrə sual ver"],
+  explain: ["explain newton's second law", "what is photosynthesis", "tell me about derivatives", "how does ohm's law work", "what is a mole in chemistry", "study guide for density",
+    "nyutonun ikinci qanunu nədir", "təzyiq nədir izah et", "mol nədir", "törəmə haqqında izah et", "om qanunu necə işləyir", "sıxlıq haqqında məlumat ver"],
+  greet: ["hi", "hello", "hey there", "good morning", "hello oryon", "how are you", "salam", "salam necəsən", "sabahın xeyir", "salam oryon", "hə salam"],
+  thanks: ["thanks", "thank you", "thanks a lot", "great thank you so much", "sağ ol", "təşəkkür edirəm", "çox sağ ol", "mersi", "təşəkkürlər", "thx"],
+  help: ["help", "what can you do", "how do i use you", "what are your features", "show me examples", "kömək", "nə edə bilirsən", "necə istifadə edim", "imkanların nədir", "kömək et mənə"],
+  more: ["explain more", "more details please", "show me the steps", "why", "tell me more", "go deeper", "explain it again", "daha ətraflı izah et", "niyə", "bir də izah et", "davam et", "daha çox məlumat ver"],
+  lang_az: ["speak azerbaijani", "answer in azerbaijani", "switch to azerbaijani", "reply in azeri", "azərbaycanca danış", "azərbaycan dilində cavab ver", "azərbaycan dilinə keç", "azərbaycanca yaz", "can you answer in azerbaijani"],
+  lang_en: ["speak english", "answer in english", "switch to english", "reply in english", "ingiliscə danış", "ingilis dilində cavab ver", "ingilis dilinə keç", "ingiliscə yaz", "can you answer in english"],
+  about: ["who are you", "what are you", "how many neurons do you have", "how smart are you", "how do you work", "are you a real ai", "how many parameters", "sən kimsən", "neçə neyronun var", "necə işləyirsən", "sən nəsən", "parametrlərin sayı neçədir", "beynin necə işləyir"]
+};
+const NN = (() => {
+  const D = BRAIN.inputs, H = BRAIN.hidden, C = INTENTS.length;
+  let s = BRAIN.seed;
+  const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const W1 = Array.from({ length: D }, () => Float64Array.from({ length: H }, () => (rnd() - .5) * .3));
+  const b1 = new Float64Array(H), b2 = new Float64Array(C);
+  const W2 = Array.from({ length: H }, () => Float64Array.from({ length: C }, () => (rnd() - .5) * .5));
+  function feats(text) {
+    const t = fold(text).replace(/[^a-z0-9=+\-*\/^%.\s]/g, " "), toks = [];
+    for (const w of t.split(/\s+/).filter(Boolean)) {
+      toks.push("w:" + w);
+      const p = "^" + w + "$";
+      for (let i = 0; i + 3 <= p.length; i++) toks.push(p.slice(i, i + 3));
+    }
+    if (/\d/.test(t)) toks.push("#d");
+    if (t.includes("=")) toks.push("#e");
+    if (/\d\s*[+\-*\/^]\s*\d/.test(t)) toks.push("#o");
+    const m = new Map();
+    for (const k of toks) {
+      let h = 2166136261;
+      for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); }
+      const idx = (h >>> 0) % D;
+      m.set(idx, (m.get(idx) || 0) + 1);
+    }
+    const nf = 1 / Math.sqrt(toks.length || 1);
+    return [...m].map(([i, c]) => [i, c * nf]);
+  }
+  function fwd(f) {
+    const h = new Float64Array(H), z = new Float64Array(C);
+    for (let j = 0; j < H; j++) { let a = b1[j]; for (const [i, v] of f) a += W1[i][j] * v; h[j] = Math.tanh(a); }
+    let mx = -1e9;
+    for (let c = 0; c < C; c++) { let a = b2[c]; for (let j = 0; j < H; j++) a += W2[j][c] * h[j]; z[c] = a; if (a > mx) mx = a; }
+    let sum = 0;
+    for (let c = 0; c < C; c++) { z[c] = Math.exp(z[c] - mx); sum += z[c]; }
+    for (let c = 0; c < C; c++) z[c] /= sum;
+    return { h, p: z };
+  }
+  const argmax = (p) => p.reduce((b, v, i) => (v > p[b] ? i : b), 0);
+  const set = [];
+  INTENTS.forEach((it, ci) => DATA[it].forEach((x) => set.push({ f: feats(x), y: ci })));
+  for (let e = 0; e < BRAIN.epochs; e++) {
+    for (let i = set.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [set[i], set[j]] = [set[j], set[i]]; }
+    for (const ex of set) {
+      const { h, p } = fwd(ex.f), g = Float64Array.from(p), dh = new Float64Array(H);
+      g[ex.y] -= 1;
+      for (let j = 0; j < H; j++) {
+        let a = 0;
+        for (let c = 0; c < C; c++) { a += W2[j][c] * g[c]; W2[j][c] -= BRAIN.lr * h[j] * g[c]; }
+        dh[j] = a * (1 - h[j] * h[j]);
+      }
+      for (let c = 0; c < C; c++) b2[c] -= BRAIN.lr * g[c];
+      for (let j = 0; j < H; j++) { const d = dh[j]; b1[j] -= BRAIN.lr * d; for (const [i, v] of ex.f) W1[i][j] -= BRAIN.lr * d * v; }
+    }
+  }
+  const acc = set.filter((ex) => argmax(fwd(ex.f).p) === ex.y).length / set.length;
+  return {
+    predict(text) { const p = fwd(feats(text)).p, i = argmax(p); return { intent: INTENTS[i], p: p[i] }; },
+    params: D * H + H + H * C + C, neurons: D + H + C, acc, examples: set.length
+  };
+})();
+
+/* ---------- Router and response core ---------- */
+function route(text, last) {
+  const { intent, p } = NN.predict(text);
+  if (["greet", "thanks", "help", "about", "lang_az", "lang_en"].includes(intent) && p > .5) return { intent };
+  if (intent === "more" && p > .5 && last) return { intent: "more", input: last.input };
+  if (["plan", "quiz", "explain"].includes(intent) && p > .4) return { intent, input: text };
+  if (smartSolve(text)) return { intent: "solve", input: text };
+  if (findTopic(text)) return { intent: "explain", input: text };
+  return { intent: intent === "solve" && p > .5 ? "solve" : "unknown", input: text };
+}
+function gen(intent, input, lang) {
+  CUR = lang;
+  let r;
+  if (intent === "solve") r = modeSolve(input);
+  else if (intent === "plan") r = modePlan(input);
+  else if (intent === "quiz") r = modeQuiz(input);
+  else if (intent === "explain") r = modeExplain(input);
+  else if (intent === "more") {
+    r = findTopic(input) ? modeExplain(input) : modeSolve(input);
+    r = { label: r.label, text: L("Let's go deeper.\n\n", "Gəl daha dərinə gedək.\n\n") + r.text, src: r.src || "solve" };
+  } else if (intent === "greet") r = { label: "Oryon", text: L("Hi! I'm Oryon, your study helper. Ask me to solve a problem, plan an essay, quiz you or explain a topic. You can write in English or Azerbaijani.", "Salam! Mən Oryon, dərs köməkçinəm. Məndən məsələ həll etməyi, esse planı hazırlamağı, səni yoxlamağı və ya mövzunu izah etməyi xahiş edə bilərsən. İngiliscə də, Azərbaycanca da yaza bilərsən.") };
+  else if (intent === "thanks") r = { label: "Oryon", text: L("You're welcome! Send the next problem whenever you're ready.", "Buyur! Növbəti məsələni istədiyin vaxt göndər.") };
+  else if (intent === "lang_az" || intent === "lang_en") r = { label: "Oryon", text: intent === "lang_az" ? "Yaxşı, bundan sonra Azərbaycan dilində cavab verəcəyəm." : "Okay, I will answer in English from now on." };
+  else if (intent === "help") r = { label: L("What I can do", "Nələr edə bilirəm"), text: L(
+    "• Solve: equations (x^2-5x+6=0), systems (x+y=10, x-y=2), derivatives and integrals, unit conversions, circles, triangles, physics formulas, molar masses and simple word problems.\n• Plan: “write an essay plan about social media”.\n• Quiz: “quiz me on Newton's second law”.\n• Explain: “what is density?”.\n• Language: “answer in Azerbaijani” / “answer in English”.\n• Follow-ups: “explain more”, “why”.",
+    "• Həll: tənliklər (x^2-5x+6=0), sistemlər (x+y=10, x-y=2), törəmə və inteqral, vahid çevirmələri, dairə, üçbucaq, fizika düsturları, molyar kütlə və sadə mətn məsələləri.\n• Plan: «sosial şəbəkələr haqqında esse planı yaz».\n• Test: «Nyutonun ikinci qanunu üzrə sual ver».\n• İzah: «sıxlıq nədir?».\n• Dil: «ingiliscə cavab ver» / «Azərbaycanca cavab ver».\n• Davam: «daha ətraflı izah et», «niyə».") };
+  else if (intent === "about") r = { label: L("About my brain", "Beynim haqqında"), text: L(
+    "I'm Oryon, a small hybrid brain that runs entirely in your browser.\n\n• Neural intent core: a real neural network (" + BRAIN.inputs + " inputs → " + BRAIN.hidden + " hidden → " + INTENTS.length + " outputs = " + NN.neurons + " neurons, " + NN.params.toLocaleString("en") + " parameters), trained on " + NN.examples + " English and Azerbaijani examples every time this page loads. Training accuracy: " + Math.round(NN.acc * 100) + "%. It decides what you want: solve, plan, quiz, explain, chat or switch language.\n• Exact cores: rule-based solvers do the real math, physics, chemistry and word problems, so numbers are calculated, not guessed.\n• Language core: I read English and Azerbaijani (with or without special letters) and can answer in either.\n• Memory core: this conversation is saved on this device only.\n\nI am not a large language model, so open-ended conversation is limited.",
+    "Mən Oryon, tamamilə brauzerində işləyən kiçik hibrid beyinəm.\n\n• Neyron niyyət nüvəsi: həqiqi neyron şəbəkəsi (" + BRAIN.inputs + " giriş → " + BRAIN.hidden + " gizli → " + INTENTS.length + " çıxış = " + NN.neurons + " neyron, " + NN.params.toLocaleString("en").replace(/,/g, " ") + " parametr). Hər dəfə səhifə açılanda " + NN.examples + " ingiliscə və azərbaycanca nümunə üzərində öyrədilir. Öyrənmə dəqiqliyi: " + Math.round(NN.acc * 100) + "%. O, nə istədiyini müəyyən edir: həll, plan, test, izah, söhbət və ya dil dəyişmə.\n• Dəqiq nüvələr: qaydalara əsaslanan həlledicilər real riyaziyyatı, fizikanı, kimyanı və mətn məsələlərini hesablayır, yəni ədədlər təxmin edilmir.\n• Dil nüvəsi: İngilis və Azərbaycan dilini (xüsusi hərflərlə və ya onlarsız) oxuyuram, hər ikisində cavab verə bilirəm.\n• Yaddaş nüvəsi: söhbət yalnız bu cihazda saxlanılır.\n\nMən böyük dil modeli deyiləm, ona görə sərbəst söhbətim məhduddur.") };
+  else r = { label: "Oryon", text: L("I didn't fully understand that. Try an equation (x^2-5x+6=0), a problem with units (“150 km in 2 h, find the speed”), or ask me to plan an essay, quiz you or explain a topic. Say “help” to see everything.",
+    "Bunu tam başa düşmədim. Tənlik (x^2-5x+6=0), vahidləri olan məsələ («150 km 2 saatda, sürəti tap») yazmağı, esse planı, test və ya mövzu izahı istəməyi sına. Hamısını görmək üçün «kömək» yaz.") };
+  let label = r.label, text = r.text;
+  if (r.canon && lang === "en") { label = tr(label); text = tr(text); }
+  text = lang === "az" ? text.replace(/(\d)\.(\d)/g, "$1,$2") : text.replace(/(\d),(\d)/g, "$1.$2");
+  return { label, text, src: r.src || (intent === "solve" ? "solve" : undefined) };
+}
+
+/* ---------- Chat controller ---------- */
+const KEY = "oryon.chat.v1";
+let state = { msgs: [], settings: { lang: "auto", detail: "steps" }, lastLang: "en" };
+function load() {
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (o && Array.isArray(o.msgs)) { state.msgs = o.msgs; state.settings = Object.assign(state.settings, o.settings); state.lastLang = o.lastLang || "en"; }
+  } catch (e) { /* storage unavailable: chat simply is not remembered */ }
+}
+function save() {
+  try { state.msgs = state.msgs.slice(-200); localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+function resolveLang(text) {
+  if (state.settings.lang !== "auto") return state.settings.lang;
+  const d = detectLang(text);
+  if (d) state.lastLang = d;
+  return state.lastLang;
+}
+function lastSrc() {
+  for (let i = state.msgs.length - 1; i >= 0; i--) if (state.msgs[i].src) return state.msgs[i].src;
+  return null;
+}
+function bot(intent, input, lang, full) {
+  const r = gen(intent, input, lang), m = { r: "b", label: r.label, text: r.text, lang };
+  if (r.src) m.src = { intent: r.src, input };
+  if (full) m.full = true;
+  return m;
+}
+function send(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  const lang = resolveLang(text), last = lastSrc(), rt = route(text, last);
+  state.msgs.push({ r: "u", t: text });
+  if (rt.intent === "lang_az" || rt.intent === "lang_en") {
+    const nl = rt.intent === "lang_az" ? "az" : "en";
+    state.settings.lang = nl; state.lastLang = nl; $("lang").value = nl;
+    state.msgs.push(bot(rt.intent, "", nl));
+    if (last) state.msgs.push(bot(last.intent, last.input, nl, true));
+  } else state.msgs.push(bot(rt.intent, rt.input || text, lang, rt.intent === "more"));
+  save(); renderAll();
+}
+function renderMsg(m) {
+  const d = document.createElement("div");
+  d.className = "msg " + m.r;
+  if (m.r === "u") { d.textContent = m.t; return d; }
+  const ans = m.lang === "az" ? "Cavab: " : "Answer: ";
+  const tag = document.createElement("span"), cp = document.createElement("button"), body = document.createElement("div");
+  tag.className = "tag"; tag.textContent = m.label;
+  cp.className = "cp"; cp.textContent = m.lang === "az" ? "Kopyala" : "Copy";
+  cp.addEventListener("click", async () => {
+    const plain = m.text.split("\n").map((l) => (l.startsWith("@@ANSWER ") ? ans + l.slice(9) : l)).join("\n");
+    try { await navigator.clipboard.writeText(plain); cp.textContent = m.lang === "az" ? "Kopyalandı" : "Copied"; } catch (e) { cp.textContent = "–"; }
+    setTimeout(() => { cp.textContent = m.lang === "az" ? "Kopyala" : "Copy"; }, 1500);
+  });
+  let lines = m.text.split("\n");
+  if (state.settings.detail === "answer" && !m.full && lines.some((l) => l.startsWith("@@ANSWER "))) lines = lines.filter((l) => l.startsWith("@@ANSWER "));
+  lines.forEach((line, i) => {
+    if (line.startsWith("@@ANSWER ")) {
+      const a = document.createElement("div");
+      a.className = "answer"; a.textContent = ans + line.slice(9);
+      body.appendChild(a);
+    } else body.appendChild(document.createTextNode(line + (i < lines.length - 1 ? "\n" : "")));
+  });
+  d.append(cp, tag, body);
+  return d;
+}
+function renderAll() {
+  const log = $("log"), frag = document.createDocumentFragment();
+  state.msgs.forEach((m) => frag.appendChild(renderMsg(m)));
+  log.replaceChildren(frag);
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+}
+const CHIPS = ["x^2 - 5x + 6 = 0", "A car travels 150 km in 2 h. Find its speed.", "Write an essay plan about social media", "Quiz me on Newton's second law",
+  "Əli 3 kq alma alıb. Hər kiloqramı 2 manatdır. Neçə manat verib?", "Azərbaycanca danış"];
+CHIPS.forEach((t) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = t;
+  b.addEventListener("click", () => send(t));
+  $("chips").appendChild(b);
+});
+function submit() { const v = $("input").value; if (!v.trim()) return; $("input").value = ""; send(v); }
+$("send").addEventListener("click", submit);
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); }
+});
+$("gear").addEventListener("click", () => { $("settings").hidden = !$("settings").hidden; });
+$("lang").addEventListener("change", () => { state.settings.lang = $("lang").value; save(); });
+$("detail").addEventListener("change", () => { state.settings.detail = $("detail").value; save(); renderAll(); });
+$("about").addEventListener("click", () => {
+  const l = state.settings.lang === "auto" ? state.lastLang : state.settings.lang;
+  state.msgs.push(bot("about", "", l)); save(); renderAll();
+});
+$("wipe").addEventListener("click", () => {
+  if (!confirm("Delete this conversation from this device?")) return;
+  state.msgs = [bot("greet", "", "en")]; save(); renderAll();
+});
+load();
+$("lang").value = state.settings.lang; $("detail").value = state.settings.detail;
+$("status").textContent = "Neural core online · " + NN.neurons + " neurons · " + NN.params.toLocaleString("en") + " parameters";
+if (!state.msgs.length) state.msgs.push(bot("greet", "", "en"));
+renderAll();
+
+/* ---------- Calm animated wallpaper ---------- */
+(function () {
+  const c = $("sky"), x = c.getContext("2d");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const orbs = [[.2, .25, .55, "70,110,230", .9, 0], [.8, .35, .5, "40,170,160", .7, 2], [.5, .85, .6, "130,90,220", .6, 4]];
+  let W, H, stars = [], t = 0;
+  function size() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = c.width = Math.round(innerWidth * d); H = c.height = Math.round(innerHeight * d);
+    stars = Array.from({ length: Math.round(innerWidth * innerHeight / 9000) }, () => ({
+      x: Math.random() * W, y: Math.random() * H, r: (Math.random() * 1.2 + .3) * d, p: Math.random() * 6.28, s: Math.random() * .6 + .2 }));
+  }
+  function frame() {
+    t += .0035;
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#0a1430"); g.addColorStop(1, "#0d2a3f");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    orbs.forEach((o) => {
+      const px = (o[0] + Math.sin(t * o[4] + o[5]) * .08) * W, py = (o[1] + Math.cos(t * o[4] * .8 + o[5]) * .07) * H;
+      const r = o[2] * Math.max(W, H) * .6, rg = x.createRadialGradient(px, py, 0, px, py, r);
+      rg.addColorStop(0, "rgba(" + o[3] + ",.28)"); rg.addColorStop(1, "rgba(" + o[3] + ",0)");
+      x.fillStyle = rg; x.fillRect(0, 0, W, H);
+    });
+    stars.forEach((s) => {
+      const a = .35 + .65 * Math.abs(Math.sin(t * s.s * 3 + s.p));
+      x.fillStyle = "rgba(220,232,255," + (a * .8).toFixed(2) + ")";
+      x.beginPath(); x.arc(s.x, s.y + Math.sin(t + s.p) * 3, s.r, 0, 6.28); x.fill();
+    });
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  addEventListener("resize", () => { size(); if (reduce) frame(); });
+  size(); frame();
+})();
+</script>
+</body>
+</html>
